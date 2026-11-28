@@ -8,7 +8,7 @@ import { BLESSING_BY_ID } from "../src/camp/blessings";
 const still = { move: { x: 0, y: 0 } };
 
 /** A camp in the build phase of day `wave` whose visitor is of `kind`. */
-function withVisitor(kind: "shrine" | "merchant"): Camp {
+function withVisitor(kind: "shrine" | "merchant" | "sellsword"): Camp {
   for (let seed = 1; seed < 3000; seed++) {
     const c = createCamp(seed, CHAPTER_BY_ID[3]);
     c.wave = 4;
@@ -79,4 +79,22 @@ describe("daytime visitors", () => {
     expect(c.cursed).toBe(false);
   });
   void chooseBlessing;
+
+  it("Sellsword: paid by day, he fights at the gate tonight (stronger, no respawn) and leaves at dawn", () => {
+    const c = withVisitor("sellsword");
+    c.hero.coins = 60;
+    c.hero.x = c.visitor!.x;
+    c.hero.y = c.visitor!.y;
+    for (let i = 0; i < 6 / STEP && !c.hired; i++) step(c, still);
+    expect(c.hired).toBe(true);
+    c.timer = 0.001;
+    step(c, still);
+    const s = c.allies.find((a) => a.sword);
+    expect(s).toBeTruthy();
+    expect(s!.maxHp).toBeGreaterThan(90 * 3);
+    c.queue = [];
+    c.enemies = [];
+    step(c, still);
+    expect(c.allies.some((a) => a.sword)).toBe(false);
+  });
 });

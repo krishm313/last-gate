@@ -1022,6 +1022,10 @@ export class CampRenderer {
           fx.burst(ev.x, ev.y, "rgba(206,190,160,0.7)", 4, 50, { max: 0.4, size: 5, gravity: -10, drag: 4 });
           if (ev.hits >= 3) fx.number(ev.x, ev.y - 30, `×${ev.hits}`, "#fff2c0", 14, 0.8);
           break;
+        case "sellsword":
+          fx.number(ev.x, ev.y - 60, "⚔️ The Sellsword joins!", "#ffcf80", 14, 1.1);
+          fx.rings.push({ x: ev.x, y: ev.y, r: 40, color: "#ffb04a", life: 0.4, max: 0.4, width: 3 });
+          break;
         case "starLand":
           fx.rings.push({ x: ev.x, y: ev.y, r: 34, color: "#fff2b0", life: 0.4, max: 0.4, width: 3 });
           fx.burst(ev.x, ev.y - 4, "#fff2a0", 12, 140, { max: 0.5, size: 2.4, gravity: 120, shape: "spark" });
@@ -1115,7 +1119,8 @@ export class CampRenderer {
             fx.rings.push({ x: ev.x, y: ev.y - 20, r: 60, color: "#ffd84a", life: 0.45, max: 0.45, width: 4 });
             const b = ev.id ? BLESSING_BY_ID[ev.id] : null;
             if (b) fx.number(ev.x, ev.y - 96, `${b.icon} ${b.name}!`, "#ffe27a", 14, 1.1);
-            this.say(["A fine purchase!", "Worth every coin.", "Ooh, shiny."]);
+            if (ev.kind === "sellsword") this.say(["Welcome aboard!", "Good to have you.", "Earn your keep!"]);
+            else this.say(["A fine purchase!", "Worth every coin.", "Ooh, shiny."]);
           } else if (a && ev.action === "leave") a.leaveAt = this.time;
           break;
         }
@@ -5512,7 +5517,7 @@ export class CampRenderer {
     const allyFrame =
       a.swinging > 0 ? Math.min(5, 4 + swingT / 0.22) : windUp ? Math.max(0, (1 - a.cooldown / 0.28) * 4) : moving ? this.walkPhase(`a${a.id}`, a.x, a.y, 56, a.id * 0.37) : animFrame(allyAnim, c.time + a.id * 0.37, 5.2 + ((a.id * 29) % 5) * 0.35);
     // The Marshal's militia: his red-and-gold levy, a little smaller, fading out as they march off.
-    const militia = a.temp !== undefined;
+    const militia = a.temp !== undefined && !a.sword;
     const fade = militia ? Math.max(0, Math.min(1, a.temp! / 0.8)) : 1;
     const alpha0 = ctx.globalAlpha;
     if (militia) ctx.globalAlpha = alpha0 * fade;
@@ -5537,7 +5542,7 @@ export class CampRenderer {
           this.allyLook.set(a.id, face);
         } else this.allyLook.delete(a.id);
         const v = viewFor("knight_ally", allyAnim, face);
-        const h = v.name === "knight_ally_back" ? 33 : 36;
+        const h = (v.name === "knight_ally_back" ? 33 : 36) * (a.sword ? 1.22 : 1);
         return drawAnim(ctx, v.name, allyAnim, allyFrame, a.x, a.y + 9.5, h, { flip: v.flip, key: `a${a.id}` }) || drawAnim(ctx, "knight_ally", allyAnim, allyFrame, a.x, a.y + 9.5, 36, { flip: v.flip });
       })() ||
       drawSprite(ctx, "swordsman", a.x, a.y + 9.5, 31, {

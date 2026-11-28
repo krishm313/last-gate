@@ -250,8 +250,9 @@ export const NIGHT_EVENT_INFO: Record<NightEvent, { icon: string; name: string; 
 export const STARFALL = { every: 7, life: 9, gold: 6, perWave: 1, reach: 30, fall: 0.6 };
 export const NIGHT_EVENTS = { chance: 0.25, eliteChance: 0.2, eliteBonus: (wave: number) => 10 + 3 * wave, treasureGold: 2, swarmHp: 0.5, thiefAt: 14 };
 
-/** Daytime visitors: a Cursed Shrine (opt-in Elite Raid) or a Wandering Merchant selling one blessing. */
-export type VisitorKind = "shrine" | "merchant";
+/** Daytime visitors: a Cursed Shrine (opt-in Elite Raid), a Wandering Merchant selling one blessing, or a
+ *  Sellsword who fights beside you tonight if paid (early chapters' friend). */
+export type VisitorKind = "shrine" | "merchant" | "sellsword";
 export interface Visitor {
   kind: VisitorKind;
   x: number;
@@ -266,6 +267,9 @@ export interface Visitor {
   offer: string | null;
   done: boolean;
 }
+/** Sellsword: price `price + perWave × night`; tonight he fights as a soldier with `hp` × and `damage` ×
+ *  a barracks soldier's, doesn't respawn, and leaves at dawn. Offered up to night `untilWave`. */
+export const SELLSWORD = { price: 8, perWave: 1.5, hp: 4, damage: 2.5, untilWave: 8 };
 export const VISITOR = { chance: 0.3, spot: { x: 360, y: 872 }, radius: 36, shrineHold: 1.3, payEvery: 0.07 };
 const RARITY_PRICE: Record<string, [number, number]> = { common: [8, 1.5], rare: [12, 2], epic: [16, 3], legendary: [22, 4] };
 
@@ -283,7 +287,8 @@ export function rollVisitor(c: Camp): Visitor | null {
   const u = hash01(c.seed, c.wave, 7);
   if (u >= VISITOR.chance) return null;
   const base = { x: VISITOR.spot.x, y: VISITOR.spot.y, paid: 0, stand: 0, acc: 0, done: false };
-  if (u < VISITOR.chance * 0.45) return { ...base, kind: "shrine", price: 0, offer: null };
+  if (u < VISITOR.chance * 0.35) return { ...base, kind: "shrine", price: 0, offer: null };
+  if (u < VISITOR.chance * 0.6 && c.wave <= SELLSWORD.untilWave) return { ...base, kind: "sellsword", price: Math.round(SELLSWORD.price + SELLSWORD.perWave * c.wave), offer: null };
   const pool = merchantPool(c.owned, new Set(c.plots.filter((p) => p.level > 0).map((p) => p.kind)));
   if (!pool.length) return null;
   const b = pool[Math.floor(hash01(c.seed, c.wave, 11) * pool.length)]!;
@@ -498,6 +503,8 @@ export type CampEvent =
   | { type: "climbOver"; x: number; y: number }
   /** Siege Tower reaches the wall: ramp down, climbers pour out. */
   | { type: "unload"; x: number; y: number; count: number }
+  /** A hired Sellsword joins the night. */
+  | { type: "sellsword"; x: number; y: number }
   /** Starfall Night: a star landed / the King grabbed one. */
   | { type: "starLand"; x: number; y: number }
   | { type: "starGrab"; x: number; y: number; gold: number }
@@ -572,6 +579,8 @@ export interface Camp {
   visitor: Visitor | null;
   /** The shrine was accepted: tonight is an Elite Raid, and the next pick adds a rule card. */
   cursed: boolean;
+  /** A Sellsword was hired today: he joins at nightfall. */
+  hired: boolean;
   shrineReward: boolean;
   /** Set by the balance bot each step: visitors are a player's choice, so the bot never triggers them. */
   botDriven?: boolean;
@@ -728,6 +737,8 @@ export interface Ally {
   swinging: number;
   /** Militia summoned by the Marshal: seconds left before they march off (no respawn). */
   temp?: number;
+  /** A hired Sellsword (one night, no respawn, stronger blows). */
+  sword?: boolean;
 }
 
 /** The Marshal's Call to Arms: militia summoned beside him. */
@@ -999,6 +1010,7 @@ export function createCamp(seed: number, chapter: ChapterDef = CHAPTERS[0]!, set
     visitor: null,
     buildChoice: null,
     cursed: false,
+    hired: false,
     shrineReward: false,
     strikes: [],
     acid: [],
@@ -1401,7 +1413,7 @@ function updateAllies(c: Camp): void {
       if (a.cooldown <= 0) {
         a.cooldown = 1 / ALLY.rate;
         a.swinging = 0.25;
-        damageEnemy(c, target, ALLY.damage * c.mods.towerDamage * c.mods.allyPower * towerScale(c) * (vet && a.temp === undefined ? VETERANS.damage : 1), "tower", false, "soldiers");
+        damageEnemy(c, target, ALLY.damage * c.mods.towerDamage * c.mods.allyPower * towerScale(c) * (vet && a.temp === undefined ? VETERANS.damage : 1) * (a.sword ? SELLSWORD.damage : 1), "tower", false, "soldiers");
       }
     }
   }
@@ -3018,6 +3030,13 @@ function startWave(c: Camp): void {
     c.events.push({ type: "visitor", kind: c.visitor.kind, action: "leave", x: c.visitor.x, y: c.visitor.y });
     c.visitor = null;
   }
+  if (c.hired) {
+    // The Sellsword takes his post at the gate for the night.
+    c.hired = false;
+    const hp = Math.round(ALLY.hp * SELLSWORD.hp * c.mods.allyPower);
+    c.allies.push({ id: c.nextId++, x: VISITOR.spot.x, y: VISITOR.spot.y, hp, maxHp: hp, cooldown: 0, postX: MAP_W / 2 + 26, postY: WALL_Y + 40, respawn: 0, facing: -Math.PI / 2, swinging: 0, temp: 1e9, sword: true });
+    c.events.push({ type: "sellsword", x: VISITOR.spot.x, y: VISITOR.spot.y });
+  }
   c.eventThief = false;
   c.stars = [];
   c.starIn = STARFALL.every * 0.5;
@@ -3142,6 +3161,8 @@ export function step(c: Camp, input: CampInput): void {
     const bonus = 4 + c.wave + (c.nightEvent === "elite" ? NIGHT_EVENTS.eliteBonus(c.wave) : 0);
     c.incomePile += bonus;
     c.events.push({ type: "waveClear", wave: c.wave, bonus });
+    // The Sellsword's night is done: he takes his pay and goes.
+    if (c.allies.some((a) => a.sword)) c.allies = c.allies.filter((a) => !a.sword);
     c.nightEvent = null;
     c.bolts = [];
     c.strikes = [];
@@ -3205,7 +3226,11 @@ function updateVisitor(c: Camp): void {
     v.paid += 1;
     c.events.push({ type: "coinSpend", from: { x: h.x, y: h.y - 20 }, to: { x: v.x, y: v.y - 10 } });
   }
-  if (v.paid >= v.price && v.offer) {
+  if (v.paid >= v.price && v.kind === "sellsword") {
+    v.done = true;
+    c.hired = true;
+    c.events.push({ type: "visitor", kind: "sellsword", action: "buy", x: v.x, y: v.y });
+  } else if (v.paid >= v.price && v.offer) {
     v.done = true;
     applyBlessing(c, v.offer);
     c.events.push({ type: "visitor", kind: "merchant", action: "buy", x: v.x, y: v.y, id: v.offer });

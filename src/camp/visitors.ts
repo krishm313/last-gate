@@ -1,6 +1,7 @@
 import { FONT } from "../ui/font";
 import { INK, softShadow } from "./art";
 import { buildingSprite } from "./buildings";
+import { drawAnim } from "./sprites";
 import { BLESSING_BY_ID } from "./blessings";
 import { VISITOR, type Camp, type VisitorKind } from "./sim";
 
@@ -22,6 +23,8 @@ const clamp01 = (u: number) => Math.max(0, Math.min(1, u));
 
 /** Seconds the leave animation takes (after which the anim can be dropped). */
 export const VISITOR_LEAVE = 1.2;
+/** Sellsword sprite height (a head taller than the barracks knights). */
+const SWORD_H = 44;
 
 /** Pill-shaped speech label above the visitor; returns its height. */
 function bubble(ctx: CanvasRenderingContext2D, x: number, y: number, lines: string[], accent: string, scale: number, progress?: number): void {
@@ -243,7 +246,44 @@ function drawShrine(ctx: CanvasRenderingContext2D, c: Camp, a: VisitorAnim, t: n
   }
 }
 
+/** Sellsword: a knight-for-hire who strolls in from the right, plants his sword and waits to be paid;
+ *  once hired he salutes (and at nightfall takes his post at the gate as a soldier). */
+function drawSellsword(ctx: CanvasRenderingContext2D, c: Camp, a: VisitorAnim, t: number): void {
+  const v = c.visitor;
+  const since = t - a.arriveAt;
+  // Hired: he isn't leaving — he joins the night as a soldier, so the visitor simply isn't drawn then.
+  if (a.leaveAt !== null && a.doneAt !== null) return;
+  let dx = (1 - easeOutCubic(clamp01(since / 1.6))) * 240;
+  if (a.leaveAt !== null) dx = -(((t - a.leaveAt) / VISITOR_LEAVE) ** 2) * 300;
+  const walking = since < 1.6 || a.leaveAt !== null;
+  const x = a.x + dx, y = a.y + 10;
+  const near = !!v && (c.hero.x - a.x) ** 2 + (c.hero.y - a.y) ** 2 < (VISITOR.radius + 30) ** 2;
+  softShadow(ctx, x, y + 9, 12, 4.5, 0.32);
+  // A planted greatsword beside him (until he picks it up and walks).
+  if (!walking) {
+    ctx.save();
+    ctx.translate(x + 14, y + 8);
+    ctx.rotate(0.12);
+    ctx.fillStyle = "#c8ccd8"; ctx.strokeStyle = INK; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(-1.6, 0); ctx.lineTo(1.6, 0); ctx.lineTo(1.2, -26); ctx.lineTo(0, -29); ctx.lineTo(-1.2, -26); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#b8862a"; ctx.fillRect(-5, -27, 10, 2.5);
+    ctx.fillStyle = "#5a3a20"; ctx.fillRect(-1.2, -34, 2.4, 7);
+    ctx.restore();
+  }
+  const anim = walking ? "walk" : a.doneAt !== null && t - a.doneAt < 0.6 ? "attack" : "idle";
+  const frame = walking ? Math.floor(t * 9) % 8 : anim === "attack" ? Math.min(5, ((t - a.doneAt!) / 0.6) * 6) : Math.floor(t * 5) % 6;
+  drawAnim(ctx, "knight_ally", anim, frame, x, y + 9.5, SWORD_H, { flip: walking ? a.leaveAt === null : c.hero.x > x, key: "sellsword" });
+  // A little red-and-gold pennant on his back marks him as a hired blade.
+  ctx.fillStyle = "#c83a2a"; ctx.strokeStyle = INK; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(x - 8, y - 34); ctx.lineTo(x - 8, y - 18); ctx.moveTo(x - 8, y - 34); ctx.lineTo(x + 1, y - 30); ctx.lineTo(x - 8, y - 26); ctx.closePath(); ctx.fill(); ctx.stroke();
+  if (walking) return;
+  const pop = easeOutBack(clamp01((since - 1.6) / 0.35));
+  if (a.doneAt === null && v) bubble(ctx, x, y - 52 + Math.sin(t * 2.4) * 1.5, [`⚔️ Sellsword · ● ${v.price}`, near ? "Pay me and I fight tonight" : "Fights beside you tonight"], "#ffb04a", pop, v.paid > 0 ? v.paid / v.price : undefined);
+  else if (a.doneAt !== null) bubble(ctx, x, y - 52, ["✔ Hired! I'll hold the gate tonight"], "#5cc23c", easeOutBack(clamp01((t - a.doneAt) / 0.35)));
+}
+
 export function drawVisitor(ctx: CanvasRenderingContext2D, c: Camp, a: VisitorAnim, t: number): void {
-  if (a.kind === "merchant") drawMerchant(ctx, c, a, t);
+  if (a.kind === "sellsword") drawSellsword(ctx, c, a, t);
+  else if (a.kind === "merchant") drawMerchant(ctx, c, a, t);
   else drawShrine(ctx, c, a, t);
 }
