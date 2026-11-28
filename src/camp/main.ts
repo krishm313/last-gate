@@ -1404,6 +1404,7 @@ function playSfx(ev: CampEvent, c: Camp) {
     case "bog":
     case "bombDrop":
     case "unload":
+    case "kiteDrop":
     case "climb":
     case "climbOver":
     case "pierce":

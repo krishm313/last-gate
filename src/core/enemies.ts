@@ -35,6 +35,7 @@ export type EnemyId =
   | "phalanx"
   | "climber"
   | "bomber"
+  | "kiterider"
   | "siegetower"
   | "thundergiant"
   | "jadegeneral"
@@ -116,6 +117,8 @@ export interface EnemyDef {
   unloads?: { enemy: EnemyId; count: number };
   /** Balloon bomber: ignores the hero, hovers this far above the hall and bombs it (gateDamage per bomb). */
   bomber?: { hover: number };
+  /** Kite Rider: glides over the wall and drops `count` × `enemy` this far inside it, then cuts loose. */
+  kite?: { enemy: EnemyId; count: number; depth: number };
   /** Phase 2 (below half HP): every `every` s a frost nova freezes towers within `radius` for `stun` s. */
   frostNova?: { every: number; radius: number; stun: number };
   /** Distinct second-phase move once enraged (below half HP). */
@@ -165,6 +168,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     phase2: { kind: "quake", every: 10, radius: 230, power: 2.2 },
   },
   siegetower: { ...base, id: "siegetower", name: "Siege Tower", hp: 240, speed: 17, radius: 22, gateDamage: 6, attackInterval: 2, gold: 8, color: "#8a5a30", cost: 4, slowResist: 0.4, introCount: 1, unloads: { enemy: "climber", count: 3 } },
+  kiterider: { ...base, id: "kiterider", name: "Kite Rider", hp: 34, speed: 50, radius: 13, gateDamage: 0, gold: 4, color: "#c8763a", cost: 4, flying: true, introCount: 2, kite: { enemy: "goblin", count: 2, depth: 120 } },
   bomber: { ...base, id: "bomber", name: "Balloon Bomber", hp: 30, speed: 34, radius: 14, gateDamage: 9, attackInterval: 2.6, gold: 4, color: "#c8503a", cost: 3, flying: true, bomber: { hover: 135 } },
   stalker: { ...base, id: "stalker", name: "Shadowstalker", hp: 32, speed: 34, radius: 11, gateDamage: 6, gold: 3, color: "#3a2a5a", cost: 3, blink: { every: 3.8, dist: 64 } },
   wraith: { ...base, id: "wraith", name: "Wraith", hp: 30, speed: 52, radius: 11, gateDamage: 7, gold: 3, color: "#8a9ac0", cost: 2.5, armorCycle: { on: 1.4, off: 1.8, reduction: 1 } },
@@ -238,6 +242,7 @@ export function enemyTraits(d: EnemyDef): string[] {
   if (d.climber) t.push("climbs over the wall");
   if (d.unloads) t.push("unloads climbers at the wall");
   if (d.bomber) t.push("bombs the hall from above");
+  if (d.kite) t.push("drops raiders inside the wall");
   if (d.tunneler) t.push("digs under the wall");
   if (d.arsonist) t.push("sets buildings ablaze");
   if (d.frostNova) t.push("freezes towers when hurt");

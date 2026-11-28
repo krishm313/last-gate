@@ -1022,6 +1022,12 @@ export class CampRenderer {
           fx.burst(ev.x, ev.y, "rgba(206,190,160,0.7)", 4, 50, { max: 0.4, size: 5, gravity: -10, drag: 4 });
           if (ev.hits >= 3) fx.number(ev.x, ev.y - 30, `×${ev.hits}`, "#fff2c0", 14, 0.8);
           break;
+        case "kiteDrop":
+          // The riders let go: a puff where they land, a warning, and the empty kite flutters away.
+          this.foeFx.kitesAway.push({ x: ev.x, y: ev.y, t: this.time, spin: ev.x > HALL.x ? 1 : -1 });
+          fx.burst(ev.x, ev.y + 8, "rgba(206,190,160,0.85)", 8, 60, { max: 0.6, size: 6, gravity: -12, drag: 3 });
+          fx.number(ev.x, ev.y - 40, "Raiders inside!", "#ffb0a0", 14, 1);
+          break;
         case "unload":
           // The ramp slams down on the palisade: splinters, dust, a thud — and climbers pouring over.
           fx.burst(ev.x, WALL_Y - WALL_THICK / 2, "#a8865a", 10, 160, { max: 0.5, size: 3.2, gravity: 360, shape: "chunk" });
@@ -2014,6 +2020,7 @@ export class CampRenderer {
     this.drawParts(ctx);
     this.foeFx.drawBombs(this.foeEnv(), ctx);
     this.foeFx.drawFallingBaskets(this.foeEnv(), ctx);
+    this.foeFx.drawKitesAway(this.foeEnv(), ctx);
     drawBallistaShots(this, ctx);
     this.bossFx.drawBreaths(this.bossEnv(), ctx);
     this.bossFx.drawQuakes(this.bossEnv(), ctx);
@@ -4695,6 +4702,7 @@ export class CampRenderer {
       }
     }
     else if (id === "bomber") this.foeFx.drawBomber(this.foeEnv(), ctx, c, e, flash);
+    else if (id === "kiterider") this.foeFx.drawKite(this.foeEnv(), ctx, c, e, flash);
     else if (id === "siegetower") this.foeFx.drawSiegeTower(this.foeEnv(), ctx, e, flash);
     else if (id === "dragon" || id === "frostwyrm") this.drawDragon(ctx, c, e, flash);
     else {

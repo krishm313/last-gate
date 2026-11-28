@@ -69,7 +69,7 @@ export const CAMP = {
 /** Twin bosses (chapter 12): the shared boss-bar title, and what the survivor gains when its partner falls. */
 export const TWIN = { title: "The Twin Generals", speed: 1.2, damage: 1.3, phaseEvery: 0.6 };
 
-export const CAMP_CHAPTER_HP: Record<number, number> = { 1: 1, 2: 1.4, 3: 1.45, 4: 2.85, 5: 2.0, 6: 1.9, 7: 2.5, 8: 2.0, 9: 2.45, 10: 2.6, 11: 3.0, 12: 2.55, 98: 2.3, 99: 1 };
+export const CAMP_CHAPTER_HP: Record<number, number> = { 1: 1, 2: 1.4, 3: 1.45, 4: 2.85, 5: 2.0, 6: 1.9, 7: 2.5, 8: 2.0, 9: 2.45, 10: 2.6, 11: 3.0, 12: 2.65, 98: 2.3, 99: 1 };
 
 export const TOWER_LEVELS = [
   // level 1..4
@@ -494,6 +494,8 @@ export type CampEvent =
   | { type: "climbOver"; x: number; y: number }
   /** Siege Tower reaches the wall: ramp down, climbers pour out. */
   | { type: "unload"; x: number; y: number; count: number }
+  /** A Kite Rider's goblins let go inside the wall. */
+  | { type: "kiteDrop"; x: number; y: number; count: number }
   /** Balloon Bomber lets a bomb go: it falls from (x, y) onto (tx, ty). */
   | { type: "bombDrop"; x: number; y: number; tx: number; ty: number }
   /** Mage tower bolt: the chain's path from the crystal through each foe struck. */
@@ -2403,12 +2405,27 @@ function updateEnemy(c: Camp, e: Enemy): void {
   // wall: with the wall between them (foe outside, hero inside, segment intact) it batters the wall.
   // (Siege Lord only for now: in the campaign the hero holding the gate is part of the tuned balance.)
   const walledOff = !!c.reverse && !def.flying && e.y < WALL_Y && h.y > WALL_Y && wallIntact(c, segmentIndexAt(e.x));
-  if (!def.kamikaze && !def.bomber && def.behavior !== "ranged" && !walledOff && heroD < (def.flying ? 160 : 70)) {
+  if (!def.kamikaze && !def.bomber && !def.kite && def.behavior !== "ranged" && !walledOff && heroD < (def.flying ? 160 : 70)) {
     if (heroD > reach) moveToward(c, e, h.x, h.y);
     else attackTick(c, e, () => damageHero(c, def.gateDamage * (e.vengeance ? TWIN.damage : 1)));
     return;
   }
 
+  if (def.kite) {
+    // Kite Rider: glides over the wall toward the camp, then the goblins hanging from it let go and drop
+    // inside; the empty kite flutters off (no gold — it was the riders that mattered). Shoot it down
+    // before it crosses and nothing drops.
+    const tx = e.x + (HALL.x - e.x) * 0.35, ty = WALL_Y + def.kite.depth;
+    if (e.y < ty - 4) { moveToward(c, e, tx, ty); return; }
+    for (let i = 0; i < def.kite.count; i++) {
+      const k = spawnEnemy(c, { at: 0, enemy: def.kite.enemy, hpMult: e.hpMult, lane: null }, { x: Math.max(30, Math.min(MAP_W - 30, e.x + (i - (def.kite.count - 1) / 2) * 18)), y: e.y + 6 });
+      k.inside = true;
+    }
+    c.events.push({ type: "kiteDrop", x: e.x, y: e.y, count: def.kite.count });
+    e.hp = 0;
+    e.exploded = true;
+    return;
+  }
   if (def.bomber) {
     // Balloon Bomber: drifts over the wall to a spot above the hall and drops bombs on it from there —
     // out of the wall towers' reach, so the King has to go up and pop it.

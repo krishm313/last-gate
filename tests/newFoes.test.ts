@@ -95,3 +95,24 @@ describe("C1 Ballista", () => {
     expect(stray.hp).toBe(stray.maxHp);
   });
 });
+
+describe("Kite Rider", () => {
+  it("glides over the wall and drops its goblins inside (no gold for the kite); shot down first, nothing drops", async () => {
+    const { drainEvents } = await import("../src/camp/sim");
+    const c = night();
+    const k = spawnEnemy(c, { at: 0, enemy: "kiterider", hpMult: 1, lane: 0.5 }, { x: 300, y: WALL_Y - 200 });
+    let dropped = false;
+    for (let i = 0; i < 60 * 20 && !dropped; i++) { c.hero.x = 40; c.hero.y = 1150; step(c, idle); if (drainEvents(c).some((e) => e.type === "kiteDrop")) dropped = true; }
+    expect(dropped).toBe(true);
+    expect(c.enemies.includes(k)).toBe(false);
+    const gobs = c.enemies.filter((e) => e.def.id === "goblin");
+    expect(gobs.length).toBe(2);
+    for (const g of gobs) { expect(g.y).toBeGreaterThan(WALL_Y); expect(g.inside).toBe(true); }
+    const c2 = night();
+    const k2 = spawnEnemy(c2, { at: 0, enemy: "kiterider", hpMult: 1, lane: 0.5 }, { x: 300, y: WALL_Y - 200 });
+    step(c2, idle);
+    k2.hp = 0;
+    for (let i = 0; i < 60 * 3; i++) step(c2, idle);
+    expect(c2.enemies.some((e) => e.def.id === "goblin")).toBe(false);
+  });
+});

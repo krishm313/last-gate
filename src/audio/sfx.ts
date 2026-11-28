@@ -348,6 +348,13 @@ export class Sfx {
         this.noise(0.12, 0.45, "highpass", 1500, 1);
         this.tone("sine", 900, 200, 0.18, 0.15);
         break;
+      case "kiteDrop":
+        // Riders let go: a cloth flap, then two soft thumps as they land.
+        if (!this.ok("kite", 0.4)) return;
+        this.noise(0.12, 0.25, "highpass", 1400, 1);
+        this.tone("triangle", 140, 80, 0.12, 0.3, 0.22);
+        this.tone("triangle", 130, 75, 0.12, 0.25, 0.34);
+        break;
       case "unload":
         if (!this.ok("unload", 0.4)) return;
         this.tone("triangle", 160, 70, 0.25, 0.35);

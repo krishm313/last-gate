@@ -7,6 +7,10 @@ import { HALL, WALL_THICK, WALL_Y } from "./world";
 import { INK, softShadow } from "./art";
 
 /** What these effects need from the renderer. */
+/** Kite Rider sail: half-width, height above / below the crossbar (px), and how long a cut-loose kite takes to fly off (s). */
+/** (lift: sail centre above the foe point; rider: goblin size; hang: rider feet below it.) */
+const KITE = { w: 20, h: 30, b: 12, away: 1.4, lift: 48, rider: 27, hang: 10 };
+
 export interface FoeFxEnv {
   time: number;
   night: number;
@@ -121,6 +125,84 @@ export class FoeFx {
       if (env.fx.particles.length < 400) env.fx.burst(bx + 2, by - 10, Math.sin(env.time * 40) > 0 ? "#ffe080" : "#ff8a20", 1, 40, { max: 0.25, size: 2, gravity: 60, shape: "dot" });
     }
     this.bombs = this.bombs.filter((b) => env.time - b.t < DUR);
+  }
+
+  /** Kite Rider: a patched diamond kite on a cross-frame, its ribbon tail snaking behind, with the
+   *  goblins clinging to the crossbar beneath. */
+  drawKite(env: FoeFxEnv, ctx: CanvasRenderingContext2D, c: Camp, e: Enemy, flash: boolean): void {
+    const r = e.def.radius;
+    const sway = Math.sin(c.time * 2.3 + e.sway) * 0.12 + env.bankFor(e.id, e.x, 0.3) * 0.3;
+    const kx = e.x, ky = e.y - KITE.lift + Math.sin(c.time * 1.9 + e.sway) * 3;
+    // Shadow far below on the ground (it flies high).
+    softShadow(ctx, e.x + 14, e.y + 30, r * 1.3, r * 0.4, 0.2);
+    ctx.save();
+    ctx.translate(kx, ky);
+    ctx.rotate(sway);
+    // Tail: a wavy cord with three little bows, trailing back up the field.
+    ctx.strokeStyle = "#5a3a20";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(0, -KITE.h);
+    for (let i = 1; i <= 8; i++) ctx.lineTo(Math.sin(c.time * 5 + i * 0.9 + e.id) * 4, -KITE.h - i * 5);
+    ctx.stroke();
+    for (let i = 2; i <= 8; i += 3) {
+      const tx = Math.sin(c.time * 5 + i * 0.9 + e.id) * 4, ty = -KITE.h - i * 5;
+      ctx.fillStyle = i % 2 ? "#e8c040" : "#c83a2a";
+      ctx.beginPath(); ctx.moveTo(tx - 4, ty - 2); ctx.lineTo(tx + 4, ty + 2); ctx.lineTo(tx + 4, ty - 2); ctx.lineTo(tx - 4, ty + 2); ctx.closePath(); ctx.fill();
+    }
+    // Sail: four panels in two tones, dark frame and cross-spars.
+    const W = KITE.w, H = KITE.h, B = KITE.b;
+    const panels: [number, number, string][] = [[-W, 0, "#c8763a"], [W, 0, "#e8a85a"]];
+    for (const [sx, , col] of panels) {
+      ctx.fillStyle = col;
+      ctx.beginPath(); ctx.moveTo(0, -H); ctx.lineTo(sx, 0); ctx.lineTo(0, B); ctx.closePath(); ctx.fill();
+    }
+    ctx.fillStyle = "rgba(90,40,20,0.35)";
+    ctx.beginPath(); ctx.moveTo(0, -H); ctx.lineTo(-W, 0); ctx.lineTo(W, 0); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#7a2a1a"; // a stitched patch
+    ctx.fillRect(W * 0.25, -H * 0.15, 6, 5);
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(0, -H); ctx.lineTo(W, 0); ctx.lineTo(0, B); ctx.lineTo(-W, 0); ctx.closePath(); ctx.stroke();
+    ctx.strokeStyle = "#4a2a14";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(0, -H); ctx.lineTo(0, B); ctx.moveTo(-W, 0); ctx.lineTo(W, 0); ctx.stroke();
+    if (flash) {
+      ctx.globalCompositeOperation = "lighter";
+      ctx.fillStyle = "rgba(255,255,255,0.35)";
+      ctx.beginPath(); ctx.moveTo(0, -H); ctx.lineTo(W, 0); ctx.lineTo(0, B); ctx.lineTo(-W, 0); ctx.closePath(); ctx.fill();
+      ctx.globalCompositeOperation = "source-over";
+    }
+    ctx.restore();
+    // The riders: two goblins hanging from the crossbar, legs kicking.
+    for (const side of [-1, 1]) {
+      // Hung below the health bar (which sits over the foe's middle) so the riders stay visible.
+      const gx = kx + side * 8 + Math.sin(sway) * 6, gy = e.y + KITE.hang + Math.sin(c.time * 6 + side + e.id) * 1.5;
+      ctx.strokeStyle = "rgba(60,40,24,0.85)";
+      ctx.lineWidth = 0.9;
+      ctx.beginPath(); ctx.moveTo(kx + side * 4, ky + KITE.b - 2); ctx.lineTo(gx, gy - KITE.rider * 0.8); ctx.stroke();
+      drawAnim(ctx, "goblin_anim", "idle", animFrame("idle", c.time * 1.6 + e.sway + side, 5), gx, gy, KITE.rider, { flip: side > 0, flash: flash ? 0.6 : 0, key: `k${e.id}${side}` });
+    }
+  }
+  /** Kites cut loose after their riders drop: they tumble away up the sky and fade. */
+  kitesAway: { x: number; y: number; t: number; spin: number }[] = [];
+  drawKitesAway(env: FoeFxEnv, ctx: CanvasRenderingContext2D): void {
+    if (!this.kitesAway.length) return;
+    for (const k of this.kitesAway) {
+      const u = (env.time - k.t) / KITE.away;
+      if (u >= 1) continue;
+      ctx.save();
+      ctx.globalAlpha = 1 - u;
+      ctx.translate(k.x + u * 90 * k.spin, k.y - 40 - u * 160);
+      ctx.rotate(u * 5 * k.spin);
+      ctx.scale(1 - u * 0.5, 1 - u * 0.5);
+      ctx.fillStyle = "#c8763a";
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(0, -KITE.h); ctx.lineTo(KITE.w, 0); ctx.lineTo(0, KITE.b); ctx.lineTo(-KITE.w, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+    this.kitesAway = this.kitesAway.filter((k) => env.time - k.t < KITE.away);
   }
 
   /** Popped Balloon Bombers: the wicker basket drops (accelerating, tumbling) and thuds into the dirt. */

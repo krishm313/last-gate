@@ -120,6 +120,7 @@ collection · balance-neutral unless the item is about balance · nothing unrela
 in this repo.
 
 ## Log (newest first)
+- 2026-11-28 Ch7 frame review (tier 0): reads well (moonlit foes, Bone Dragon, storm) — no change. Content: **Kite Rider** (new flyer, procedural kite + two goblin_anim riders on ropes, ribbon tail): glides over the wall and drops 2 goblins inside the camp, then the empty kite flutters off (no gold; shot down first, nothing drops). Debuts ch12 night 6 (intro pair), light in ch12 n7 and Endless; "Raiders inside!" + cloth-flap sound. Ch12 rebalanced with it: HP table 2.65 → L8 8% / L10 21% (96). Test in newFoes.
 - 2026-11-27 Perf check: ch12 late boss night vs ch11, same run (4× throttle): draw median 42–46 ms vs 51 ms (both higher than this morning — machine load); no regression from two bosses + petals.
 - 2026-11-27 Twin Generals join the Endless boss rotation (a TWIN_PARTNER entry brings Crimson along with Jade on their boss night; test).
 - 2026-11-27 Fix: the switch-on commit had one failing test (later chapters must have a higher hpMult; my tuning put ch12 at 4.5 < ch11 4.6) — my test gate grepped output instead of checking the exit code. ch12 hpMult 4.65, HP table 2.55 to hold balance. Rule: gate commits on `npx vitest run` exit status.
