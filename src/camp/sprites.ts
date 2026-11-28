@@ -457,10 +457,6 @@ export function animFrame(anim: AnimName, t: number, fps: number, name?: AnimCha
   return Math.min(n - 1, Math.max(0, f));
 }
 
-export function animFrames(anim: AnimName): number {
-  return ROWS[anim].frames;
-}
-
 /**
  * Draw one frame standing on (x, footY). `height` is the on-screen height of a whole cell
  * (the character fills ~90% of it). Returns false until the atlas has loaded.

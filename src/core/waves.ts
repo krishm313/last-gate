@@ -80,8 +80,6 @@ export const DIFFICULTY = {
   introGroup: 3,
 };
 
-export const WAVES_PER_RUN = 10;
-
 export function planWave(chapter: ChapterDef, wave: number, seed = 1): WavePlan {
   const d = DIFFICULTY;
   const def = chapter.endless ? endlessWave(chapter, wave) : chapter.waves[Math.min(wave, chapter.waves.length) - 1]!;
