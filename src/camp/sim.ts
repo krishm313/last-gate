@@ -238,12 +238,16 @@ export function rollWeather(seed: number, wave: number, breather: boolean, odds:
   return u < o.rain ? "rain" : u < o.rain + o.fog ? "fog" : u < o.rain + o.fog + o.storm ? "storm" : "clear";
 }
 /** Night events: some nights bring a twist (announced at nightfall). */
-export type NightEvent = "treasure" | "elite" | "swarm";
+export type NightEvent = "treasure" | "elite" | "swarm" | "stars";
 export const NIGHT_EVENT_INFO: Record<NightEvent, { icon: string; name: string; desc: string }> = {
   treasure: { icon: "💰", name: "Treasure Night", desc: "Foes drop double coins — and goblins are out" },
   elite: { icon: "🎖️", name: "Elite Raid", desc: "Fewer foes, but many elites — hold for a big dawn bonus" },
   swarm: { icon: "🐀", name: "Swarm Night", desc: "Twice the foes, each half as tough" },
+  stars: { icon: "🌠", name: "Starfall Night", desc: "Stars fall in the field — run out and grab them for gold" },
 };
+/** Starfall Night: a star lands every `every` s (jittered) somewhere in the field, lies glowing for
+ *  `life` s, and pays `gold` coins (+ `perWave` per night) to a King who walks within `reach` px. */
+export const STARFALL = { every: 7, life: 9, gold: 6, perWave: 1, reach: 30, fall: 0.6 };
 export const NIGHT_EVENTS = { chance: 0.25, eliteChance: 0.2, eliteBonus: (wave: number) => 10 + 3 * wave, treasureGold: 2, swarmHp: 0.5, thiefAt: 14 };
 
 /** Daytime visitors: a Cursed Shrine (opt-in Elite Raid) or a Wandering Merchant selling one blessing. */
@@ -296,7 +300,7 @@ export function rollNightEvent(seed: number, wave: number, ok: boolean): NightEv
   if (u >= NIGHT_EVENTS.chance) return null;
   const k = u / NIGHT_EVENTS.chance;
   // (Elite Raid is opt-in only: the Cursed Shrine.)
-  return k < 0.55 ? "treasure" : "swarm";
+  return k < 0.4 ? "treasure" : k < 0.75 ? "swarm" : "stars";
 }
 
 /** Bad-weather odds scaled (Hard / Nightmare), never past 85% in total. */
@@ -494,6 +498,9 @@ export type CampEvent =
   | { type: "climbOver"; x: number; y: number }
   /** Siege Tower reaches the wall: ramp down, climbers pour out. */
   | { type: "unload"; x: number; y: number; count: number }
+  /** Starfall Night: a star landed / the King grabbed one. */
+  | { type: "starLand"; x: number; y: number }
+  | { type: "starGrab"; x: number; y: number; gold: number }
   /** A Kite Rider's goblins let go inside the wall. */
   | { type: "kiteDrop"; x: number; y: number; count: number }
   /** Balloon Bomber lets a bomb go: it falls from (x, y) onto (tx, ty). */
@@ -572,6 +579,10 @@ export interface Camp {
   nightEvent: NightEvent | null;
   /** Treasure Night: whether the mid-night goblin has run yet. */
   eventThief: boolean;
+  /** Starfall Night: stars lying in the field (t = seconds since it landed; < 0 while still falling). */
+  stars: { x: number; y: number; t: number }[];
+  /** Starfall Night: seconds until the next star. */
+  starIn: number;
   /** Golden Volley: coins picked up toward the next ring of arrows. */
   coinVolley: number;
   seed: number;
@@ -983,6 +994,8 @@ export function createCamp(seed: number, chapter: ChapterDef = CHAPTERS[0]!, set
     coinVolley: 0,
     nightEvent: null,
     eventThief: false,
+    stars: [],
+    starIn: 0,
     visitor: null,
     buildChoice: null,
     cursed: false,
@@ -2635,6 +2648,30 @@ function updateBolts(c: Camp): void {
 // ---------------------------------------------------------------------------------------------
 // Coins
 
+/** Starfall Night: stars streak down into the field (half of them beyond the wall); the King grabs them. */
+function updateStarfall(c: Camp): void {
+  c.starIn -= STEP;
+  if (c.starIn <= 0) {
+    c.starIn = STARFALL.every * (0.7 + range(c.rng, 0, 0.6));
+    const out = chance(c.rng, 0.5);
+    const y = out ? range(c.rng, FOREST_Y + 80, WALL_Y - 60) : range(c.rng, WALL_Y + 60, HALL.y - 80);
+    c.stars.push({ x: range(c.rng, 60, MAP_W - 60), y, t: -STARFALL.fall });
+  }
+  const h = c.hero;
+  for (const s of c.stars) {
+    const was = s.t;
+    s.t += STEP;
+    if (was < 0 && s.t >= 0) c.events.push({ type: "starLand", x: s.x, y: s.y });
+    if (s.t >= 0 && !h.dead && (h.x - s.x) ** 2 + (h.y - s.y) ** 2 < STARFALL.reach ** 2) {
+      const gold = STARFALL.gold + STARFALL.perWave * c.wave;
+      dropCoins(c, s.x, s.y, gold);
+      c.events.push({ type: "starGrab", x: s.x, y: s.y, gold });
+      s.t = STARFALL.life + 1;
+    }
+  }
+  c.stars = c.stars.filter((s) => s.t < STARFALL.life);
+}
+
 function dropCoins(c: Camp, x: number, y: number, n: number): void {
   for (let i = 0; i < n; i++) {
     const a = range(c.rng, 0, Math.PI * 2);
@@ -2982,6 +3019,8 @@ function startWave(c: Camp): void {
     c.visitor = null;
   }
   c.eventThief = false;
+  c.stars = [];
+  c.starIn = STARFALL.every * 0.5;
   c.bossNight = !!plan.boss;
   // Elite Raid: fewer foes, but far more of them elite.
   if (c.nightEvent === "elite") c.queue = c.queue.filter((sp, i) => ENEMIES[sp.enemy].boss || i % 5 !== 4);
@@ -3031,6 +3070,7 @@ export function step(c: Camp, input: CampInput): void {
       c.eventThief = true;
       spawnThief(c);
     }
+    if (c.nightEvent === "stars") updateStarfall(c);
     if (c.abilityCharge < 1) {
       c.abilityCharge = Math.min(1, c.abilityCharge + STEP / c.abilityCooldown);
       if (c.abilityCharge >= 1) c.events.push({ type: "abilityReady" });

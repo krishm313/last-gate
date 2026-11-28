@@ -13,7 +13,7 @@ import { drawBossCard, drawDanger, drawMood } from "./overlays";
 import { drawBat, drawIcon, drawRam, drawUnit, drawUnitCached, INK, LOOKS, makeTreeSprite, softShadow, type IconKind } from "./art";
 import { drawVisitor, VISITOR_LEAVE, type VisitorAnim } from "./visitors";
 import { BLESSING_BY_ID } from "./blessings";
-import { ACID, BANNER_R, PRE_MASTERY, ELITE_INFO, HEALER_LEVELS, LANES_X, RALLY, REVERSE, SPIKES, WATCH_LEVELS, type Weather } from "./sim";
+import { ACID, BANNER_R, STARFALL, PRE_MASTERY, ELITE_INFO, HEALER_LEVELS, LANES_X, RALLY, REVERSE, SPIKES, WATCH_LEVELS, type Weather } from "./sim";
 import { ballistaShots, buildingSprite, drawBallista, drawBallistaShots, riseScale, coinIcon, drawBarracks, drawBowItem, drawCatapult, drawForge, drawForgeZones, drawHall, drawLogPile, drawLumberCamp, drawTower, outlined, stoneSegment } from "./buildings";
 import {
   BOWS_PER_TOWER, CAMP, GROVE, plotCost, plotLogCost, plotMaxed, reduction, repairNeeded, TOWER_LEVELS,
@@ -1022,6 +1022,15 @@ export class CampRenderer {
           fx.burst(ev.x, ev.y, "rgba(206,190,160,0.7)", 4, 50, { max: 0.4, size: 5, gravity: -10, drag: 4 });
           if (ev.hits >= 3) fx.number(ev.x, ev.y - 30, `×${ev.hits}`, "#fff2c0", 14, 0.8);
           break;
+        case "starLand":
+          fx.rings.push({ x: ev.x, y: ev.y, r: 34, color: "#fff2b0", life: 0.4, max: 0.4, width: 3 });
+          fx.burst(ev.x, ev.y - 4, "#fff2a0", 12, 140, { max: 0.5, size: 2.4, gravity: 120, shape: "spark" });
+          break;
+        case "starGrab":
+          fx.burst(ev.x, ev.y - 6, "#ffe066", 18, 180, { max: 0.6, size: 2.8, gravity: -60, shape: "spark" });
+          fx.rings.push({ x: ev.x, y: ev.y, r: 42, color: "#ffe066", life: 0.35, max: 0.35, width: 4 });
+          fx.number(ev.x, ev.y - 30, `🌠 +${ev.gold}`, "#ffe066", 16, 0.9);
+          break;
         case "kiteDrop":
           // The riders let go: a puff where they land, a warning, and the empty kite flutters away.
           this.foeFx.kitesAway.push({ x: ev.x, y: ev.y, t: this.time, spin: ev.x > HALL.x ? 1 : -1 });
@@ -1821,6 +1830,7 @@ export class CampRenderer {
     this.drawAllyFalls(ctx);
     this.drawIncome(ctx, c);
     this.drawCoins(ctx, c);
+    if (c.stars.length) this.drawStarfall(ctx, c);
 
     // Depth-sorted actors and props.
     // a: the base line an object stands on (defaults to y), used to draw it upright in the flipped view.
@@ -3709,6 +3719,8 @@ export class CampRenderer {
     }
     this.groundFires = this.groundFires.filter((f) => this.time - f.t < 3);
     for (const f of this.groundFires) out.push({ x: f.x, y: f.y, r: 54 * (1 - (this.time - f.t) / 3) + 10, f: 1.3 });
+    // Starfall Night: each fallen star glows in the dark (a lure worth the walk).
+    for (const st of c.stars) if (st.t >= 0) out.push({ x: st.x, y: st.y - 6, r: 60 * Math.min(1, (STARFALL.life - st.t) / 1.5) + 8, b: st.y });
     // Torch-bearers in the horde: moving pools of light in the dark.
     for (const e of this.torchBearers(c)) out.push({ x: e.x + 8, y: e.y - 10, r: 62, f: 1, b: e.y });
     // Barracks soldiers carry a lantern, so your own men read in a night brawl at the gate.
@@ -4430,6 +4442,54 @@ export class CampRenderer {
       const ph = (this.time * 0.8 + i * 0.37) % 1;
       const x = (i * 113 + 40) % W, y = t.y + t.h * (0.25 + ((i * 0.31) % 0.5));
       ctx.beginPath(); ctx.ellipse(x, y, 10 + ph * 26, 3 + ph * 7, 0, 0, Math.PI * 2); ctx.globalAlpha = (1 - ph); ctx.stroke(); ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+  }
+
+  /** Starfall Night: a falling star streaks in from the upper left; once down it lies in the grass as a
+   *  pulsing four-point star with a soft glow and a rising glitter, fading in its last seconds. */
+  private drawStarfall(ctx: CanvasRenderingContext2D, c: Camp): void {
+    const glow = this.blob("starglow", [[0, "rgba(255,248,200,1)"], [0.4, "rgba(255,220,120,0.5)"], [1, "rgba(255,200,80,0)"]]);
+    ctx.save();
+    for (const s of c.stars) {
+      if (s.t < 0) {
+        // Falling: a bright head and a fading tail along the diagonal toward its landing spot.
+        const u = 1 + s.t / STARFALL.fall; // 0 → 1 as it comes in
+        const hx = s.x - (1 - u) * 220, hy = s.y - (1 - u) * 320;
+        const tail = ctx.createLinearGradient(hx - 60, hy - 90, hx, hy);
+        tail.addColorStop(0, "rgba(255,240,190,0)");
+        tail.addColorStop(1, "rgba(255,250,220,0.95)");
+        ctx.strokeStyle = tail;
+        ctx.lineWidth = 3;
+        ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(hx - 60, hy - 90); ctx.lineTo(hx, hy); ctx.stroke();
+        ctx.globalCompositeOperation = "lighter";
+        this.drawBlob(ctx, glow, hx, hy, 12, 12, 1);
+        ctx.globalCompositeOperation = "source-over";
+        continue;
+      }
+      const fade = Math.min(1, (STARFALL.life - s.t) / 1.5);
+      const pulse = 0.75 + 0.25 * Math.sin(this.time * 5 + s.x);
+      ctx.globalCompositeOperation = "lighter";
+      this.drawBlob(ctx, glow, s.x, s.y - 4, 26 * pulse, 16 * pulse, 0.85 * fade);
+      ctx.globalCompositeOperation = "source-over";
+      ctx.globalAlpha = fade;
+      ctx.save();
+      ctx.translate(s.x, s.y - 6 + Math.sin(this.time * 3 + s.y) * 1.5);
+      ctx.rotate(Math.sin(this.time * 1.3 + s.x) * 0.2);
+      const R = 8 * pulse, r0 = 2.6;
+      ctx.fillStyle = "#fff6c8";
+      ctx.strokeStyle = "#c89a2a";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 - Math.PI / 2, rr = i % 2 ? r0 : R;
+        if (i) ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); else ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+      }
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
+      ctx.globalAlpha = 1;
+      if (Math.floor(this.time * 8 + s.x) % 3 === 0 && this.fx.particles.length < 400) this.fx.burst(s.x + Math.sin(this.time * 11 + s.y) * 8, s.y - 8, "#fff2a0", 1, 20, { max: 0.6, size: 2, gravity: -40, shape: "dot" });
     }
     ctx.restore();
   }

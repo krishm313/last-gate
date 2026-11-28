@@ -26,7 +26,7 @@ describe("night events", () => {
     for (let seed = 1; seed < 100; seed++) for (const w of [1, 2]) expect(rollNightEvent(seed, w, true)).toBeNull();
     expect(n / total).toBeGreaterThan(0.19);
     expect(n / total).toBeLessThan(0.31);
-    expect([...kinds].sort()).toEqual(["swarm", "treasure"]);
+    expect([...kinds].sort()).toEqual(["stars", "swarm", "treasure"]);
   });
 
   const find = (kind: string, ok = (_c: Camp) => true) => {

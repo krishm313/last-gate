@@ -116,3 +116,25 @@ describe("Kite Rider", () => {
     expect(c2.enemies.some((e) => e.def.id === "goblin")).toBe(false);
   });
 });
+
+describe("Starfall Night", () => {
+  it("stars land in the field and pay gold to a King who walks onto them", async () => {
+    const { drainEvents, STARFALL, NIGHT_EVENT_INFO } = await import("../src/camp/sim");
+    expect(NIGHT_EVENT_INFO.stars.name).toMatch(/Starfall/);
+    const c = night();
+    c.nightEvent = "stars";
+    const decoy = spawnEnemy(c, { at: 0, enemy: "footman", hpMult: 1, lane: 0.1 }, { x: 40, y: 120 });
+    decoy.hp = decoy.maxHp = 1e9; // keeps the night going
+    c.stars = [];
+    c.starIn = 0.1;
+    let landed: { x: number; y: number } | null = null;
+    for (let i = 0; i < 60 * 3 && !landed; i++) { step(c, idle); const ev = drainEvents(c).find((e) => e.type === "starLand"); if (ev && ev.type === "starLand") landed = { x: ev.x, y: ev.y }; }
+    expect(landed).not.toBeNull();
+    const coinsBefore = c.coins.length;
+    c.hero.x = landed!.x; c.hero.y = landed!.y;
+    step(c, idle);
+    const grab = drainEvents(c).find((e) => e.type === "starGrab");
+    expect(grab && grab.type === "starGrab" && grab.gold).toBe(STARFALL.gold + STARFALL.perWave * c.wave);
+    expect(c.coins.length).toBeGreaterThan(coinsBefore);
+  });
+});

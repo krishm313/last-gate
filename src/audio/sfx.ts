@@ -348,6 +348,16 @@ export class Sfx {
         this.noise(0.12, 0.45, "highpass", 1500, 1);
         this.tone("sine", 900, 200, 0.18, 0.15);
         break;
+      case "starLand":
+        // A falling star: a bright descending shimmer that ends in a soft chime.
+        if (!this.ok("star", 0.3)) return;
+        this.tone("sine", 2400, 900, 0.5, 0.08);
+        this.tone("triangle", 1320, 1320, 0.25, 0.08, 0.45);
+        break;
+      case "starGrab":
+        if (!this.ok("starGrab", 0.1)) return;
+        for (const [i, f] of [1046, 1318, 1568, 2093].entries()) this.tone("triangle", f, f, 0.14, 0.12, i * 0.06);
+        break;
       case "kiteDrop":
         // Riders let go: a cloth flap, then two soft thumps as they land.
         if (!this.ok("kite", 0.4)) return;
