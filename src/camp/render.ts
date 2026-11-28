@@ -7081,7 +7081,7 @@ export class CampRenderer {
     const onScreen = (v: Vec) => v.x > o.x + 10 && v.x < o.x + VIEW_W - 10 && v.y > o.y + 50 && v.y < o.y + VIEW_H - 10;
     // While the boss HP bar is up (under the HUD), keep arrows clear of it too.
     const bossBar = c.enemies.some((e) => e.def.boss);
-    const edgeArrow = (target: Vec, color: string, icon: IconKind, pulse: number) => {
+    const edgeArrow = (target: Vec, color: string, icon: IconKind | "star", pulse: number) => {
       const cx = VIEW_W / 2;
       const dx = target.x - o.x - cx;
       // Keep arrows inside the play area: below the two-row HUD and above the bottom buttons.
@@ -7113,7 +7113,17 @@ export class CampRenderer {
       ctx.fill();
       ctx.stroke();
       ctx.rotate(-a);
-      drawIcon(ctx, icon, 0, 0, 8, "#ffffff");
+      if (icon === "star") {
+        // A four-point star (Starfall), so it doesn't read as the treasure goblin's coin.
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const ang = (i / 8) * Math.PI * 2 - Math.PI / 2, rr = i % 2 ? 2.6 : 8;
+          if (i) ctx.lineTo(Math.cos(ang) * rr, Math.sin(ang) * rr); else ctx.moveTo(Math.cos(ang) * rr, Math.sin(ang) * rr);
+        }
+        ctx.closePath();
+        ctx.fill();
+      } else drawIcon(ctx, icon, 0, 0, 8, "#ffffff");
       ctx.restore();
     };
 
@@ -7131,6 +7141,16 @@ export class CampRenderer {
       if (e.def.id === "thief") edgeArrow(e, "#e8b020", "coin", 1.4);
       else edgeArrow(e, e.inside ? "#ff4a3a" : "#ff9a3a", e.def.boss ? "crown" : e.inside ? "warn" : "sword", 1);
       if (shown.length >= 4) break;
+    }
+    // Starfall Night: fallen stars off screen get a pale-gold arrow (they fade fast — worth the dash).
+    let starArrows = 0;
+    for (const st of c.stars) {
+      if (st.t < 0 || visibleThreat(st) || starArrows >= 2) continue;
+      const a = Math.atan2(st.y - (o.y + VIEW_H / 2), st.x - (o.x + VIEW_W / 2));
+      if (shown.some((s) => Math.abs(s - a) < 0.35)) continue;
+      shown.push(a);
+      edgeArrow(st, "#c8a0ff", "star", 1.2);
+      starArrows++;
     }
 
     // Guide: point at the cheapest plot the hero can afford right now (or the income pile when broke).

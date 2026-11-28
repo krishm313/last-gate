@@ -120,6 +120,7 @@ collection · balance-neutral unless the item is about balance · nothing unrela
 in this repo.
 
 ## Log (newest first)
+- 2026-11-28 Game-feel slice: Starfall stars that land off screen now get a violet edge arrow with a star icon (max 2, after threats) — players learn there is something to run for.
 - 2026-11-28 Ch1 night-2 frame review (tier 0): reads well, no change. Code health: export audit (646 exports) — removed 4 dead ones (WORLD_H, FIELD_MARGIN, WAVES_PER_RUN, animFrames); SIDE_GAME_IDS kept with the switched-off side games.
 - 2026-11-28 Fresh-player playtests after Starfall + Sellsword (rusher, newbie): same flow as before (tips, fight nudge, first pick), no errors.
 - 2026-11-28 C (early-game freshness): **the Sellsword**, a third daytime visitor (nights 2–8; visitor split shrine 35% / sellsword 25% / merchant): a knight-for-hire with a planted greatsword and pennant; pay 8 + 1.5/night coins coin by coin and he fights at the gate that night as a soldier with 4× HP and 2.5× damage (no respawn), leaving at dawn. SELLSWORD table; Ally.sword; drawn a head taller than barracks knights. Test in visitors.test.ts; checked in-game (arrive → pay → hired → at the gate).
