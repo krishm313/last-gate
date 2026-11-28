@@ -2121,6 +2121,7 @@ const FOE_PORTRAIT: Record<string, string> = {
 const FOE_EMOJI: Record<string, string> = {
   bat: "🦇", raven: "🐦‍⬛", imp: "👺", bomber: "🎈", siegetower: "🗼", ram: "🪵", ogre: "👹", troll: "🧌", golem: "🗿", dragon: "🐉", colossus: "🛡️",
   frostwyrm: "❄️", magma: "🌋", drowned: "🔱", warlord: "⚔️", bloodlord: "🌕", hollowking: "💀",
+  kiterider: "🪁", thundergiant: "⚡", jadegeneral: "🌸", crimsongeneral: "🩸",
 };
 
 /** Same icons as the in-run ability button, so the Heroes tab and the battle match. */
