@@ -120,6 +120,7 @@ collection · balance-neutral unless the item is about balance · nothing unrela
 in this repo.
 
 ## Log (newest first)
+- 2026-11-28 Decision: no extra mid-chapter mini-event for ch3–5 for now — they just gained Starfall Night, the Sellsword (n2–8) and the Kite Rider next door (ch6); more would be clutter. Revisit after a signal (owner reaction) or a fresh-player playtest that finds the mid-game flat. Hub review (map with ch12, Bestiary, foe card listing chapters): reads well, no change.
 - 2026-11-28 Game-feel slice: Starfall stars that land off screen now get a violet edge arrow with a star icon (max 2, after threats) — players learn there is something to run for.
 - 2026-11-28 Ch1 night-2 frame review (tier 0): reads well, no change. Code health: export audit (646 exports) — removed 4 dead ones (WORLD_H, FIELD_MARGIN, WAVES_PER_RUN, animFrames); SIDE_GAME_IDS kept with the switched-off side games.
 - 2026-11-28 Fresh-player playtests after Starfall + Sellsword (rusher, newbie): same flow as before (tips, fight nudge, first pick), no errors.
