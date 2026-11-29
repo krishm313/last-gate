@@ -120,6 +120,7 @@ collection · balance-neutral unless the item is about balance · nothing unrela
 in this repo.
 
 ## Log (newest first)
+- 2026-11-29 Ch4 frame review (tier 0, night 5 with the Warlord): mist banks, grave wisps and foes all read; no change. Chapters reviewed at tier 0 so far: 1, 4, 5, 7, 8, 9, 11, 12.
 - 2026-11-29 Health: kingdom layout tests — a horizon flag spot for every War Banner (the 7th banner would have crashed the card unnoticed) and a landmark for every campaign chapter; flag positions hoisted to KINGDOM_FLAG_X.
 - 2026-11-29 Wild-idea slice: Frostpeak (ch6) has a snowman by the plaza — walk into him by day and he topples into a heap (snow burst, "Oops!", the King apologises to Sir Frosty); rebuilt each dawn. Render-only (SNOWMAN table). Cadence slowed to ~90 min wakes (no owner signal; avoid churn).
 - 2026-11-28 Decision: no extra mid-chapter mini-event for ch3–5 for now — they just gained Starfall Night, the Sellsword (n2–8) and the Kite Rider next door (ch6); more would be clutter. Revisit after a signal (owner reaction) or a fresh-player playtest that finds the mid-game flat. Hub review (map with ch12, Bestiary, foe card listing chapters): reads well, no change.
