@@ -17,4 +17,6 @@ export const PETS: PetDef[] = [
 ];
 export const PET_BY_ID: Record<PetId, PetDef> = Object.fromEntries(PETS.map((p) => [p.id, p])) as Record<PetId, PetDef>;
 /** Tuning: hound reach/speed, falcon dive interval/reach/damage (× the hero's shot). */
-export const PET = { houndReach: 260, houndSpeed: 230, falconEvery: 3.4, falconReach: 280, falconDamage: 1.4, falconSpeed: 520 };
+/** (sideHold: s the King must face the other way before the hound swaps sides; heelSlack: px it lets him drift before trotting after; heelClear: closer than this to the King it steps aside;
+ *  orbitR / orbitSpeed: the falcon's circle over the King, px and rad/s.) */
+export const PET = { houndReach: 260, houndSpeed: 230, falconEvery: 3.4, falconReach: 280, falconDamage: 1.4, falconSpeed: 520, sideHold: 0.7, heelSlack: 22, heelClear: 16, orbitR: 42, orbitSpeed: 1.2 };

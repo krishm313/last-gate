@@ -370,6 +370,9 @@ export interface PetState {
   /** Coin (hound) or enemy (falcon) it's after. */
   target: number;
   moving: boolean;
+  /** Hound: which side of the King it heels on (-1 left, 1 right), and how long he's faced the other way. */
+  side: number;
+  sideT: number;
 }
 
 export interface Coin {
@@ -968,7 +971,7 @@ export function createCamp(seed: number, chapter: ChapterDef = CHAPTERS[0]!, set
     lay,
     weapon: setup.weapon ?? "own",
     banner: setup.banner ?? "none",
-    pet: setup.pet && setup.pet !== "none" ? { kind: setup.pet, x: lay.heroSpawn.x - 24, y: lay.heroSpawn.y + 10, state: "follow", t: 1, target: 0, moving: false } : null,
+    pet: setup.pet && setup.pet !== "none" ? { kind: setup.pet, x: lay.heroSpawn.x - 24, y: lay.heroSpawn.y + 10, state: "follow", t: 1, target: 0, moving: false, side: -1, sideT: 0 } : null,
     seed,
     rng: createRng(seed),
     chapter,
@@ -2731,16 +2734,33 @@ function updatePet(c: Camp): void {
     }
     return d;
   };
-  // Heel spot: just behind and beside the King (the falcon hovers over him instead).
-  const side = Math.cos(h.facing) >= 0 ? -1 : 1;
-  const hx = h.x + side * 26, hy = h.y + (p.kind === "falcon" ? -6 : 8);
+  // Heel spot: behind and beside the King. The side only changes once he has clearly turned the other
+  // way for a moment (PET.sideHold), so the hound doesn't run circles around him at every turn.
+  const wasMoving = p.moving;
+  const want = Math.cos(h.facing) >= 0 ? -1 : 1;
+  if (want !== p.side) { p.sideT += STEP; if (p.sideT >= PET.sideHold) { p.side = want; p.sideT = 0; } } else p.sideT = 0;
+  // The falcon wheels in a slow circle above the King instead.
+  const orbit = c.time * PET.orbitSpeed;
+  const hx = p.kind === "falcon" ? h.x + Math.cos(orbit) * PET.orbitR : h.x + p.side * 26;
+  const hy = p.kind === "falcon" ? h.y - 6 + Math.sin(orbit) * PET.orbitR * 0.45 : h.y + 8;
   p.moving = false;
   if (p.kind === "hound") {
+    // It can't jump the palisade: to change sides it runs through the gate (between the two gate sections).
+    const gateX = (segmentCenter(GATE_SEGMENTS[0]!) + segmentCenter(GATE_SEGMENTS[GATE_SEGMENTS.length - 1]!)) / 2;
+    const viaGate = (x: number, y: number): { x: number; y: number } => {
+      const pIn = p.y > WALL_Y, tIn = y > WALL_Y;
+      if (pIn === tIn) return { x, y };
+      if (Math.abs(p.x - gateX) > 14) return { x: gateX, y: pIn ? WALL_Y + WALL_THICK + 16 : WALL_Y - WALL_THICK - 16 };
+      return { x: gateX, y: tIn ? WALL_Y + WALL_THICK + 18 : WALL_Y - WALL_THICK - 18 };
+    };
     if (p.state === "fetch") {
       const k = c.coins.find((q) => q.id === p.target);
-      if (!k || k.homing || h.dead || h.coins >= carryCap(c)) p.state = "follow";
+      // (Drops the chase if the King is now on the other side of the wall from the coin.)
+      if (!k || k.homing || h.dead || h.coins >= carryCap(c) || (k.y > WALL_Y) !== (h.y > WALL_Y)) p.state = "follow";
       else {
         p.moving = true;
+        const w = viaGate(k.x, k.y);
+        if (w.x !== k.x || w.y !== k.y) { goTo(w.x, w.y, PET.houndSpeed); return; }
         if (goTo(k.x, k.y, PET.houndSpeed) < 10) {
           k.homing = true; // the magnet carries it the rest of the way
           c.events.push({ type: "petFetch", x: k.x, y: k.y });
@@ -2749,17 +2769,27 @@ function updatePet(c: Camp): void {
         return;
       }
     }
-    // Look for a coin lying out of the King's magnet reach.
+    // Look for a coin lying out of the King's magnet reach — on his side of the wall (it can't jump the palisade).
     if (!h.dead && h.coins < carryCap(c)) {
       let best: Coin | null = null, bd = PET.houndReach ** 2;
+      const inside = h.y > WALL_Y;
       for (const k of c.coins) {
-        if (k.z > 0 || k.homing) continue;
+        if (k.z > 0 || k.homing || (k.y > WALL_Y + WALL_THICK) !== inside) continue;
         const d = (k.x - h.x) ** 2 + (k.y - h.y) ** 2;
         if (d < bd) { bd = d; best = k; }
       }
       if (best) { p.state = "fetch"; p.target = best.id; return; }
     }
-    if (Math.hypot(hx - p.x, hy - p.y) > 6) { p.moving = true; goTo(hx, hy, Math.max(PET.houndSpeed * 0.8, Math.hypot(hx - p.x, hy - p.y) * 3)); }
+    // Trot back to heel; once there, stay put until the King has moved off a little (no jitter).
+    const d = Math.hypot(hx - p.x, hy - p.y);
+    // (At rest it lets him drift heelSlack px before setting off; once trotting it closes right in.)
+    // (…and it steps aside if the King walks right onto it.)
+    const onKing = Math.hypot(h.x - p.x, h.y - p.y) < PET.heelClear;
+    if (wasMoving ? d > 3 : d > PET.heelSlack || onKing) {
+      p.moving = true;
+      const w = viaGate(hx, hy);
+      goTo(w.x, w.y, Math.min(PET.houndSpeed * 1.3, Math.max(PET.houndSpeed * 0.55, Math.hypot(w.x - p.x, w.y - p.y) * 2.6)));
+    }
     return;
   }
   // Falcon.
@@ -2792,8 +2822,8 @@ function updatePet(c: Camp): void {
     if (best) { p.state = "dive"; p.target = best.id; p.t = PET.falconEvery; return; }
     p.t = 0.4;
   }
-  p.moving = Math.hypot(hx - p.x, hy - p.y) > 4;
-  goTo(hx, hy, Math.max(200, Math.hypot(hx - p.x, hy - p.y) * 4));
+  p.moving = true; // (always on the wing)
+  goTo(hx, hy, Math.max(120, Math.hypot(hx - p.x, hy - p.y) * 3));
 }
 
 function updateCoins(c: Camp): void {

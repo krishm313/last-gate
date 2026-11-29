@@ -1456,6 +1456,7 @@ export class CampRenderer {
           break;
         case "petFetch":
           // The hound noses a stray coin up into the air toward the King.
+          this.companions.petPrev.fetchAt = this.time;
           fx.burst(ev.x, ev.y, "#ffd84a", 5, 90, { max: 0.35, size: 2.4, gravity: 260, shape: "dot" });
           fx.burst(ev.x, ev.y + 2, "rgba(206,190,160,0.75)", 3, 30, { max: 0.35, size: 4, gravity: -10, drag: 4 });
           break;
@@ -3732,6 +3733,8 @@ export class CampRenderer {
     }
     this.groundFires = this.groundFires.filter((f) => this.time - f.t < 3);
     for (const f of this.groundFires) out.push({ x: f.x, y: f.y, r: 54 * (1 - (this.time - f.t) / 3) + 10, f: 1.3 });
+    // The falcon flies above the King's light: a small pool keeps it readable at night.
+    if (c.pet?.kind === "falcon") out.push({ x: c.pet.x, y: c.pet.y - 60, r: 46 });
     // Starfall Night: each fallen star glows in the dark (a lure worth the walk).
     for (const st of c.stars) if (st.t >= 0) out.push({ x: st.x, y: st.y - 6, r: 60 * Math.min(1, (STARFALL.life - st.t) / 1.5) + 8, b: st.y });
     // Torch-bearers in the horde: moving pools of light in the dark.

@@ -40,3 +40,31 @@ describe("C10 companion pets", () => {
     expect(e.hp).toBeLessThan(hp0);
   });
 });
+
+describe("pet movement (Nov 29 pass)", () => {
+  it("the hound ignores coins beyond the wall, crosses only through the gate, and keeps its heel side through a quick turn", async () => {
+    const { WALL_Y, GATE_SEGMENTS, segmentCenter } = await import("../src/camp/world");
+    const gateX = (segmentCenter(GATE_SEGMENTS[0]!) + segmentCenter(GATE_SEGMENTS[GATE_SEGMENTS.length - 1]!)) / 2;
+    const c = createCamp(1, CHAPTER_BY_ID[2]!, { pet: "hound" });
+    c.coins.length = 0;
+    c.coins.push({ id: c.nextId++, x: 200, y: WALL_Y - 120, vx: 0, vy: 0, z: 0, vz: 0, homing: false });
+    for (let i = 0; i < 60 * 3; i++) { c.hero.x = 260; c.hero.y = WALL_Y + 200; c.hero.coins = 0; step(c, idle); }
+    expect(c.pet!.state).toBe("follow");
+    expect(c.pet!.y).toBeGreaterThan(WALL_Y);
+    // The King walks out through the gate: the hound follows, crossing the wall line only near the gate.
+    let crossedAt: number | null = null;
+    for (let i = 0; i < 60 * 6; i++) {
+      c.hero.x = 140; c.hero.y = WALL_Y - 150;
+      const was = c.pet!.y > WALL_Y;
+      step(c, idle);
+      if (was && c.pet!.y <= WALL_Y) crossedAt = c.pet!.x;
+    }
+    expect(crossedAt).not.toBeNull();
+    expect(Math.abs(crossedAt! - gateX)).toBeLessThan(20);
+    // A quick about-face doesn't send it running round to the other side.
+    const side = c.pet!.side;
+    c.hero.facing = c.hero.facing + Math.PI;
+    for (let i = 0; i < 20; i++) step(c, idle);
+    expect(c.pet!.side).toBe(side);
+  });
+});
