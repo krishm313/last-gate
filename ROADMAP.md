@@ -297,6 +297,7 @@ Big features land in safe slices (sim + test first, then visuals), each slice sh
 ## Shipped (newest first)
 - Perf fix (found by the late-game check): the boss arena's edge tint was a full-screen gradient fill every frame — boss nights had crept from 4.4 to 10.5 ms per frame (52 ms at 4× slowed CPU). It's now pre-drawn once per theme into a small canvas and stretched over the view: 5.4 ms (≈24 ms at 4×), looks the same. Also the kingdom view's animation now pauses whenever the hub is hidden.
 - Polish (playtest of a banner win on chapter 10): the end screen's gold breakdown now has a "🚩 Conquest" row, so the rows add up to "Gold earned" (the Conquest payout was in the total but had no line).
+- Delight: Frostpeak Pass has a snowman by the castle — bump into him and he topples over (he is rebuilt by the next dawn).
 - Starfall Night: stars that land off screen now get a violet arrow at the screen edge, so you know where to run.
 - New daytime visitor — **the Sellsword** (early and mid nights): pay him a few coins by day and he fights at your gate that night, tough and hard-hitting; he leaves at dawn.
 - New night event — **Starfall Night** (any chapter, from night 3): stars streak down into the field, often beyond the wall, and glow in the dark for a few seconds; run out and grab one for a burst of gold.

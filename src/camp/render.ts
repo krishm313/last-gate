@@ -65,6 +65,8 @@ const WINDOW_GLOW: Partial<Record<string, { base: number; spill: number; pts: [n
 
 /** Defender-side events whose popups are hidden from the attacker in Siege Lord. */
 const NO_SHAKE: Vec = { x: 0, y: 0 };
+/** Frostpeak's snowman (render only): where he stands, and how close the King must come to bump him over. */
+const SNOWMAN = { x: 200, y: 1160, bump: 20 };
 /** How much the night's darkness thins around each foe (0..1) so the horde reads out in the black. */
 const MOONLIT = 0.78;
 const SIEGE_QUIET = new Set(["build", "noTarget", "callToArms", "sanctuary", "heroRespawn", "earlyBonus", "waveClear", "levelUp", "pickup", "unlock", "plotUnlocked", "specChosen"]);
@@ -1851,6 +1853,10 @@ export class CampRenderer {
       }
     const decor = this.decorAtlas();
     if (decor) for (const pp of PLAZA_PROPS) items.push({ y: pp.y, draw: () => this.drawPlazaProp(ctx, decor, pp, c.time) });
+    if (this.mood === 6 && !this.ambient) {
+      this.updateSnowman(c);
+      items.push({ y: SNOWMAN.y, draw: () => this.drawSnowman(ctx) });
+    }
     items.push({
       y: HALL.y + 38,
       draw: () => {
@@ -4449,6 +4455,66 @@ export class CampRenderer {
       ctx.beginPath(); ctx.ellipse(x, y, 10 + ph * 26, 3 + ph * 7, 0, 0, Math.PI * 2); ctx.globalAlpha = (1 - ph); ctx.stroke(); ctx.globalAlpha = 1;
     }
     ctx.restore();
+  }
+
+  /** Frostpeak's snowman: when he was knocked down (or null while standing). Rebuilt each dawn. */
+  private snowmanDown: number | null = null;
+  private snowmanPhase = "";
+  private updateSnowman(c: Camp): void {
+    // Rebuilt overnight: back up when a new day starts.
+    if (c.phase === "build" && this.snowmanPhase !== "build") this.snowmanDown = null;
+    this.snowmanPhase = c.phase;
+    const h = c.hero;
+    if (this.snowmanDown === null && !h.dead && (h.x - SNOWMAN.x) ** 2 + (h.y - SNOWMAN.y) ** 2 < SNOWMAN.bump ** 2) {
+      this.snowmanDown = this.time;
+      this.fx.burst(SNOWMAN.x, SNOWMAN.y - 22, "#f4f8ff", 26, 170, { max: 0.8, size: 4, gravity: 260, shape: "chunk" });
+      this.fx.burst(SNOWMAN.x, SNOWMAN.y - 10, "rgba(240,246,255,0.8)", 10, 60, { max: 0.9, size: 8, gravity: -10, drag: 3 });
+      this.fx.number(SNOWMAN.x, SNOWMAN.y - 56, "Oops!", "#e8f4ff", 14, 0.8);
+      this.say(["Sorry, Sir Frosty!", "He had it coming.", "Oops."], 0.6);
+    }
+  }
+  /** A snowman of three stacked balls with coal eyes, a carrot nose, twig arms and a little bucket
+   *  hat; once bumped he lies in a heap of snow (head rolled aside) until the next dawn. */
+  private drawSnowman(ctx: CanvasRenderingContext2D): void {
+    const { x, y } = SNOWMAN;
+    const snow = "#f4f8ff", shade = "#c8d6ea";
+    const ball = (bx: number, by: number, r: number): void => {
+      const g = ctx.createRadialGradient(bx - r * 0.35, by - r * 0.4, r * 0.1, bx, by, r);
+      g.addColorStop(0, "#ffffff"); g.addColorStop(0.7, snow); g.addColorStop(1, shade);
+      ctx.fillStyle = g; ctx.strokeStyle = "#7a8aa8"; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(bx, by, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    };
+    softShadow(ctx, x, y + 2, 20, 6, 0.3);
+    if (this.snowmanDown !== null) {
+      // A slumped heap, the head rolled off to the side with its hat beside it.
+      const k = Math.min(1, (this.time - this.snowmanDown) / 0.35);
+      const mound = ctx.createRadialGradient(x - 6, y - 12, 2, x, y - 4, 22);
+      mound.addColorStop(0, "#ffffff"); mound.addColorStop(1, "#cfdaec");
+      ctx.fillStyle = mound; ctx.strokeStyle = "#7a8aa8"; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.ellipse(x, y - 2, 21, 13 + (1 - k) * 12, 0, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+      // A few lumps that broke off.
+      for (const [lx, ly, lr] of [[-14, -1, 4], [-5, -14, 3.5], [8, -10, 3]] as const) ball(x + lx, y + ly, lr);
+      ball(x + 16 + k * 10, y - 4, 7);
+      ctx.fillStyle = "#e8742a"; ctx.beginPath(); ctx.moveTo(x + 26 + k * 10, y - 5); ctx.lineTo(x + 33 + k * 10, y - 4); ctx.lineTo(x + 26 + k * 10, y - 2); ctx.fill();
+      ctx.fillStyle = "#3a3a44"; ctx.fillRect(x - 24 - k * 6, y - 6, 9, 6);
+      return;
+    }
+    const sway = Math.sin(this.time * 1.4) * 0.6;
+    ball(x, y - 10, 13);
+    ball(x + sway * 0.4, y - 30, 10);
+    ball(x + sway, y - 46, 7.5);
+    // Twig arms.
+    ctx.strokeStyle = "#5a3a20"; ctx.lineWidth = 1.6; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(x - 8, y - 32); ctx.lineTo(x - 22, y - 40); ctx.moveTo(x - 18, y - 38); ctx.lineTo(x - 21, y - 44);
+    ctx.moveTo(x + 8, y - 32); ctx.lineTo(x + 21, y - 26); ctx.stroke();
+    // Face, buttons, carrot nose.
+    ctx.fillStyle = "#222630";
+    for (const [ex, ey] of [[-2.6, -48], [2.6, -48], [0, -33], [0, -27]]) { ctx.beginPath(); ctx.arc(x + sway + ex, y + ey, 1.1, 0, Math.PI * 2); ctx.fill(); }
+    ctx.fillStyle = "#e8742a";
+    ctx.beginPath(); ctx.moveTo(x + sway, y - 45.5); ctx.lineTo(x + sway + 8, y - 44.5); ctx.lineTo(x + sway, y - 43.5); ctx.fill();
+    // Bucket hat.
+    ctx.fillStyle = "#3a3a44"; ctx.strokeStyle = "#1a1a22"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x + sway - 6, y - 52); ctx.lineTo(x + sway + 6, y - 52); ctx.lineTo(x + sway + 4.5, y - 60); ctx.lineTo(x + sway - 4.5, y - 60); ctx.closePath(); ctx.fill(); ctx.stroke();
   }
 
   /** Starfall Night: a falling star streaks in from the upper left; once down it lies in the grass as a
