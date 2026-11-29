@@ -1336,7 +1336,8 @@ export class CampRenderer {
           this.levelUpAt = this.time;
           this.say(["For the crown!", "Stronger!", "Feel that?", "Ha! Come on!"], 0.9);
           // Above the coin stack and the King's quip bubble, so the two never overlap.
-          fx.number(ev.x, ev.y - 112, `LEVEL ${ev.level}!`, "#ffe66a", 22, 1.4);
+          // Below the King: above him is where mid-screen banners land when he holds the gate.
+          fx.number(ev.x, ev.y + 60, `LEVEL ${ev.level}!`, "#ffe66a", 22, 1.4);
           fx.burst(ev.x, ev.y, "#ffe08a", 26, 190, { max: 0.8, size: 3, gravity: -80 });
           fx.rings.push({ x: ev.x, y: ev.y + 12, r: 60, color: "#ffe08a", life: 0.6, max: 0.6, width: 5 });
           break;
