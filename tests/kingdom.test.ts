@@ -20,3 +20,17 @@ describe("C11 kingdom view", () => {
     expect(all.next).toBeNull();
   });
 });
+
+describe("kingdom card layout", () => {
+  it("has a horizon flag spot for every War Banner, all on the card", async () => {
+    const { KINGDOM_FLAG_X, KINGDOM_W } = await import("../src/ui/kingdom");
+    const { CONQUEST_BANNERS } = await import("../src/core/conquest");
+    expect(KINGDOM_FLAG_X.length).toBeGreaterThanOrEqual(CONQUEST_BANNERS.length);
+    for (const x of KINGDOM_FLAG_X) { expect(x).toBeGreaterThan(8); expect(x).toBeLessThan(KINGDOM_W - 8); }
+    expect(new Set(KINGDOM_FLAG_X).size).toBe(KINGDOM_FLAG_X.length);
+  });
+  it("every campaign chapter raises a landmark", async () => {
+    const { LANDMARK_CHAPTERS } = await import("../src/ui/kingdom");
+    for (const ch of CHAPTERS) expect(LANDMARK_CHAPTERS, `chapter ${ch.id}`).toContain(ch.id);
+  });
+});

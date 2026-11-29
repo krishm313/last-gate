@@ -43,6 +43,11 @@ const LANDMARKS: Landmark[] = [
 ];
 /** Distinct landmarks (the paired banners and the starting towers count once). */
 const NAMES = [...new Set(LANDMARKS.map((l) => l.name))];
+/** Chapters that raise a landmark (a test checks every campaign chapter has one). */
+export const LANDMARK_CHAPTERS = [...new Set(LANDMARKS.map((l) => l.ch))];
+/** Conquest flags along the horizon: one x per War Banner (a test checks there are enough). */
+export const KINGDOM_FLAG_X = [36, 92, 132, 210, 250, 306, 64];
+export const KINGDOM_W = W;
 
 const imgs: Record<string, HTMLImageElement> = {};
 function img(src: string): HTMLImageElement {
@@ -172,9 +177,8 @@ function draw(cv: HTMLCanvasElement, save: SaveData, fresh: Set<string>, t = 0):
   }
   // Conquest: every War Banner with a milestone flies its flag along the horizon.
   const flown = CONQUEST_BANNERS.filter((b) => conquestDone(conquestEntry(save.conquest, b.id)) > 0);
-  const flagX = [36, 92, 132, 210, 250, 306, 64];
   flown.forEach((b, i) => {
-    const x = flagX[i]!, y = 50;
+    const x = KINGDOM_FLAG_X[i]!, y = 50;
     items.push({ y, draw: () => {
       ctx.save();
       ctx.translate(x, y);
