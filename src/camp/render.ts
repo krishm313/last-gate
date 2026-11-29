@@ -2845,7 +2845,8 @@ export class CampRenderer {
     for (const ch of this.chickens) {
       const dh = Math.hypot(ch.x - h.x, ch.y - h.y);
       if (!h.dead && dh < 55) {
-        // Scatter away from the King.
+        // Scatter away from the King (a few feathers fly as it bolts).
+        if (ch.flee <= 0 && this.fx.particles.length < 400) this.fx.burst(ch.x, ch.y - 8, "#f6f1e6", 4, 60, { max: 0.7, size: 2.2, gravity: 40, drag: 3 });
         const ax = (ch.x - h.x) / (dh || 1), ay = (ch.y - h.y) / (dh || 1);
         ch.tx = Math.max(box.x0, Math.min(box.x1, ch.x + ax * 90));
         ch.ty = Math.max(box.y0, Math.min(box.y1, ch.y + ay * 60));
@@ -2883,6 +2884,8 @@ export class CampRenderer {
     softShadow(ctx, ch.x, ch.y + 1, 7.5, 2.6, 0.3);
     ctx.translate(ch.x, ch.y - hop);
     ctx.scale(ch.flip ? -1.4 : 1.4, 1.4);
+    // Pecking tips the whole bird forward over its feet (not just the head).
+    ctx.rotate(-pk * 0.35);
     ctx.lineCap = "round";
     // Legs (scissoring while walking).
     const lg = walking ? Math.sin(ch.step * 0.5) * 1.8 : 0;
@@ -2899,13 +2902,17 @@ export class CampRenderer {
     ctx.beginPath(); ctx.ellipse(0.4, -5.8, 4.4, 3.2, 0, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.moveTo(3.6, -7.5); ctx.lineTo(6, -10); ctx.lineTo(5.2, -6); ctx.closePath(); ctx.fill();
     // Wing (flaps while fleeing).
-    const flap = ch.flee > 0 ? Math.sin(this.time * 40) * 0.7 : 0;
-    ctx.save();
-    ctx.translate(1.2, -6.2);
-    ctx.rotate(-0.2 - Math.max(0, flap) * 1.6);
-    ctx.fillStyle = "#e6dfcf";
-    ctx.beginPath(); ctx.ellipse(0.8, 0, 2.6, 1.6, 0.2, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
+    // Fleeing: both wings beat up and down above the back in a flustered blur, feathers flying.
+    const flap = ch.flee > 0 ? 0.5 + 0.5 * Math.sin(this.time * 34 + ch.seed) : 0;
+    for (const w of ch.flee > 0 ? [0, 1] : [0]) {
+      ctx.save();
+      ctx.translate(1.2 - w * 1.4, -6.6);
+      ctx.rotate(-0.2 - flap * (w ? 2.1 : 1.7));
+      ctx.fillStyle = w ? "#d8d0bf" : "#e6dfcf";
+      ctx.strokeStyle = "rgba(58,42,32,0.55)"; ctx.lineWidth = 0.5;
+      ctx.beginPath(); ctx.ellipse(1.4, 0, ch.flee > 0 ? 3.6 : 2.6, 1.7, 0.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
     // Head (dips when pecking), comb, beak, eye.
     const hx = -3.8, hy = -8.6 + pk * 5;
     ctx.fillStyle = "#f6f1e6";
