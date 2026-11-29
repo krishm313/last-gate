@@ -41,8 +41,8 @@ describe("daytime visitors", () => {
 
   it("Cursed Shrine: standing on it makes tonight an Elite Raid and adds a rule card to the next pick", () => {
     const c = withVisitor("shrine");
-    c.hero.x = c.visitor!.x;
-    c.hero.y = c.visitor!.y;
+    c.hero.x = c.visitor!.x + VISITOR.side;
+    c.hero.y = c.visitor!.y + VISITOR.front;
     for (let i = 0; i < (VISITOR.shrineHold + 0.2) / STEP; i++) step(c, still);
     expect(c.cursed).toBe(true);
     expect(drainEvents(c).some((e) => e.type === "visitor" && e.action === "accept")).toBe(true);
@@ -62,8 +62,8 @@ describe("daytime visitors", () => {
     const v = c.visitor!;
     c.mods.carry = 500;
     c.hero.coins = v.price + 5;
-    c.hero.x = v.x;
-    c.hero.y = v.y;
+    c.hero.x = v.x + VISITOR.side;
+    c.hero.y = v.y + VISITOR.front;
     for (let i = 0; i < (0.4 + v.price * VISITOR.payEvery + 0.3) / STEP; i++) step(c, still);
     expect(v.done).toBe(true);
     expect(v.paid).toBe(v.price);
@@ -73,8 +73,8 @@ describe("daytime visitors", () => {
 
   it("the balance bot never triggers a visitor", () => {
     const c = withVisitor("shrine");
-    c.hero.x = c.visitor!.x;
-    c.hero.y = c.visitor!.y;
+    c.hero.x = c.visitor!.x + VISITOR.side;
+    c.hero.y = c.visitor!.y + VISITOR.front;
     for (let i = 0; i < 3 / STEP; i++) campBotStep(c);
     expect(c.cursed).toBe(false);
   });
@@ -83,8 +83,8 @@ describe("daytime visitors", () => {
   it("Sellsword: paid by day, he fights at the gate tonight (stronger, no respawn) and leaves at dawn", () => {
     const c = withVisitor("sellsword");
     c.hero.coins = 60;
-    c.hero.x = c.visitor!.x;
-    c.hero.y = c.visitor!.y;
+    c.hero.x = c.visitor!.x + VISITOR.side;
+    c.hero.y = c.visitor!.y + VISITOR.front;
     for (let i = 0; i < 6 / STEP && !c.hired; i++) step(c, still);
     expect(c.hired).toBe(true);
     c.timer = 0.001;

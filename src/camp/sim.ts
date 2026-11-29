@@ -270,7 +270,8 @@ export interface Visitor {
 /** Sellsword: price `price + perWave × night`; tonight he fights as a soldier with `hp` × and `damage` ×
  *  a barracks soldier's, doesn't respawn, and leaves at dawn. Offered up to night `untilWave`. */
 export const SELLSWORD = { price: 8, perWave: 1.5, hp: 4, damage: 2.5, untilWave: 8 };
-export const VISITOR = { chance: 0.3, spot: { x: 360, y: 872 }, radius: 36, shrineHold: 1.3, payEvery: 0.07 };
+/** (side / front: where the King stands to deal — beside and a step in front of the visitor, not inside the cart or stone.) */
+export const VISITOR = { chance: 0.3, spot: { x: 360, y: 872 }, side: 46, front: 20, radius: 30, shrineHold: 1.3, payEvery: 0.07 };
 const RARITY_PRICE: Record<string, [number, number]> = { common: [8, 1.5], rare: [12, 2], epic: [16, 3], legendary: [22, 4] };
 
 function hash01(seed: number, wave: number, salt: number): number {
@@ -3259,7 +3260,7 @@ function beginBuild(c: Camp): void {
 function updateVisitor(c: Camp): void {
   const v = c.visitor, h = c.hero;
   if (!v || v.done || c.botDriven || h.dead) return;
-  if ((h.x - v.x) ** 2 + (h.y - v.y) ** 2 > VISITOR.radius ** 2) {
+  if ((h.x - (v.x + VISITOR.side)) ** 2 + (h.y - (v.y + VISITOR.front)) ** 2 > VISITOR.radius ** 2) {
     v.stand = 0;
     return;
   }

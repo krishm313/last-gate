@@ -83,7 +83,7 @@ function drawMerchant(ctx: CanvasRenderingContext2D, c: Camp, a: VisitorAnim, t:
   if (a.leaveAt !== null) dx = ((t - a.leaveAt) / VISITOR_LEAVE) ** 2 * 320;
   const rolling = since < 1.1 || a.leaveAt !== null;
   const x = a.x + dx, y = a.y;
-  const near = !!v && (c.hero.x - a.x) ** 2 + (c.hero.y - a.y) ** 2 < (VISITOR.radius + 30) ** 2;
+  const near = !!v && (c.hero.x - a.x - VISITOR.side) ** 2 + (c.hero.y - a.y - VISITOR.front) ** 2 < (VISITOR.radius + 30) ** 2;
   // Settling bounce once the cart stops; a gentle rock while it rolls.
   const bob = rolling ? Math.sin(t * 18) * 1.2 : Math.max(0, 1 - (since - 1.1) / 0.5) * Math.sin((since - 1.1) * 20) * 2;
   // The 3D-rendered cart (rocks on its wheels while rolling, squashes as it settles).
@@ -257,7 +257,7 @@ function drawSellsword(ctx: CanvasRenderingContext2D, c: Camp, a: VisitorAnim, t
   if (a.leaveAt !== null) dx = -(((t - a.leaveAt) / VISITOR_LEAVE) ** 2) * 300;
   const walking = since < 1.6 || a.leaveAt !== null;
   const x = a.x + dx, y = a.y + 10;
-  const near = !!v && (c.hero.x - a.x) ** 2 + (c.hero.y - a.y) ** 2 < (VISITOR.radius + 30) ** 2;
+  const near = !!v && (c.hero.x - a.x - VISITOR.side) ** 2 + (c.hero.y - a.y - VISITOR.front) ** 2 < (VISITOR.radius + 30) ** 2;
   softShadow(ctx, x, y + 9, 12, 4.5, 0.32);
   // A planted greatsword beside him (until he picks it up and walks).
   if (!walking) {
@@ -282,7 +282,24 @@ function drawSellsword(ctx: CanvasRenderingContext2D, c: Camp, a: VisitorAnim, t
   else if (a.doneAt !== null) bubble(ctx, x, y - 52, ["✔ Hired! I'll hold the gate tonight"], "#5cc23c", easeOutBack(clamp01((t - a.doneAt) / 0.35)));
 }
 
+/** Where to stand to deal with the visitor: a soft pulsing ring on the ground just in front of it. */
+function standRing(ctx: CanvasRenderingContext2D, c: Camp, a: VisitorAnim, t: number): void {
+  if (a.doneAt !== null || a.leaveAt !== null || !c.visitor || t - a.arriveAt < 1.2) return;
+  const x = a.x + VISITOR.side, y = a.y + VISITOR.front;
+  const on = (c.hero.x - x) ** 2 + (c.hero.y - y) ** 2 < VISITOR.radius ** 2;
+  const col = a.kind === "shrine" ? "184,138,255" : a.kind === "sellsword" ? "255,176,74" : "255,216,74";
+  const k = 0.5 + 0.5 * Math.sin(t * 4);
+  ctx.save();
+  ctx.strokeStyle = `rgba(${col},${on ? 0.95 : 0.45 + 0.3 * k})`;
+  ctx.lineWidth = on ? 3 : 2;
+  ctx.setLineDash([6, 5]);
+  ctx.lineDashOffset = -t * 12;
+  ctx.beginPath(); ctx.ellipse(x, y, VISITOR.radius * 0.8, VISITOR.radius * 0.36, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+}
+
 export function drawVisitor(ctx: CanvasRenderingContext2D, c: Camp, a: VisitorAnim, t: number): void {
+  standRing(ctx, c, a, t);
   if (a.kind === "sellsword") drawSellsword(ctx, c, a, t);
   else if (a.kind === "merchant") drawMerchant(ctx, c, a, t);
   else drawShrine(ctx, c, a, t);
