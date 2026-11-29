@@ -28,7 +28,7 @@ import { todayString as fairDate } from "../core/daily";
 import { claimGift } from "../core/gift";
 import { claimDailySiege, dailySiegeFor } from "../core/dailySiege";
 import type { HeroId } from "../core/heroes";
-import { deploy, REVERSE, SIEGES, siegeStars, WAR_CARDS, type CampSetup } from "./sim";
+import { deploy, REVERSE, SIEGES, siegeSetup, siegeStars, WAR_CARDS, type CampSetup, type SiegeDef } from "./sim";
 import { PRE_MASTERY, campLayout, chooseBlessing, chooseBuilding, chooseTowerSpec, WEATHER_INFO, NIGHT_EVENT_INFO, createCamp, drainEvents, plotCost, plotLogCost, rerollBlessings, spawnEnemy, spawnThief, step, type Camp, type CampEvent, type Vec } from "./sim";
 import { CampRenderer } from "./render";
 import { BLESSING_BY_ID } from "./blessings";
@@ -861,7 +861,7 @@ function clearedChapters(): number[] {
 }
 
 /** The siege to play: one of the ladder's, or (i = -1) today's Daily Siege. */
-function siegeDef(i: number): { name: string; chapter: number; perm: number; hero: HeroId; hordeHp?: number } | undefined {
+function siegeDef(i: number): (Omit<SiegeDef, "hero"> & { hero: HeroId }) | undefined {
   if (i === -1) return dailySiegeFor(fairDate(), Object.keys(save.stars).map(Number).filter((k) => (save.stars[k] ?? 0) > 0));
   return SIEGES[i];
 }
@@ -877,8 +877,9 @@ function startSiege(i: number) {
   // The defenders: a castle with this siege's upgrades and hero, played by the bot.
   const def = newSave();
   for (const p of PERMS) if (!p.capstone) def.perms[p.id] = Math.min(p.max, s.perm);
+  if (s.legacy) def.perms.legacy = s.legacy;
   const won = SIEGES.filter((_, k) => (save.mini[`siege${k + 1}`]?.stars ?? 0) > 0).length;
-  const setup: CampSetup = { ...campSetupFromSave(def, s.hero), reverse: true, siegesWon: won, hordeHp: s.hordeHp };
+  const setup: CampSetup = siegeSetup(campSetupFromSave(def, s.hero), s as SiegeDef, won);
   const chapter = CHAPTER_BY_ID[s.chapter]!;
   camp = createCamp((Date.now() >>> 0) ^ 0x5e9e, chapter, setup);
   // The castle's opening build time (~20 s) used to be dead time for the attacker — nothing to do but
@@ -925,7 +926,7 @@ function finishSiege(c: Camp, retreat = false) {
   const r = c.reverse!;
   const won = !retreat && r.result === "win";
   if (siegeIdx === -1) return finishDailySiege(c, won, retreat);
-  const stars = won ? siegeStars(c.wave) : 0;
+  const stars = won ? siegeStars(c.wave, r.pushes) : 0;
   const idx = siegeIdx;
   const key = `siege${siegeIdx + 1}`;
   const prev = save.mini[key] ?? { best: 0, stars: 0 };
@@ -1024,7 +1025,7 @@ function pauseStatus(c: Camp): string[] {
   if (c.reverse) {
     // Siege Lord: the attacker's view of the siege — which castle, which push, what you've sent.
     const r = c.reverse, s = siegeDef(siegeIdx);
-    return [`🏰 ${s?.name ?? "Siege"}`, `⚔️ Push ${c.wave}/${REVERSE.pushes}`, `🪖 ${r.deployed} sent`, `🧱 ${r.broken} broken`, `🏛️ Hall ${Math.max(0, Math.round((c.hallHp / c.hallMaxHp) * 100))}%`];
+    return [`🏰 ${s?.name ?? "Siege"}`, `⚔️ Push ${c.wave}/${r.pushes}`, `🪖 ${r.deployed} sent`, `🧱 ${r.broken} broken`, `🏛️ Hall ${Math.max(0, Math.round((c.hallHp / c.hallMaxHp) * 100))}%`];
   }
   // Same numbering as the HUD: between waves it shows the wave coming up.
   const total = c.chapter.waves.length;

@@ -20,7 +20,7 @@ import { CHAPTER_BY_ID, CHAPTERS, ENDLESS, BOSS_RUSH } from "../core/chapters";
 import { DAILY_BONUS, dailyFor, dailyStreakBonus, liveDailyStreak, timeToNextDaily, todayString } from "../core/daily";
 import { BLESSING_BY_ID } from "../camp/blessings";
 import { enemyEnabled, ENEMIES, enemyTraits } from "../core/enemies";
-import { SIEGES, WAR_CARDS } from "../camp/sim";
+import { REVERSE, SIEGES, WAR_CARDS } from "../camp/sim";
 import { CARD_NAME } from "./siegeBar";
 import { ACHIEVEMENTS, claimable, foeMet, foesMet, heroHasWon } from "../core/achievements";
 import { canLearn, freePoints, nextSkillThreshold, SKILL_BRANCHES, SKILL_THRESHOLDS, SKILLS } from "../core/skills";
@@ -671,10 +671,13 @@ export class Hub {
       const needCh = s.needs && (save.stars[s.needs] ?? 0) === 0;
       const open = (i === 0 || (save.mini[`siege${i}`]?.stars ?? 0) > 0) && !needCh;
       const row = el("button", `chapter lgsl-row${open ? "" : " locked"}`);
-      row.style.setProperty("--g1", ["#7a3a1a", "#6a2a2a", "#5a1a3a", "#2a4a6a", "#3a2a5a", "#2a5a2a"][i] ?? "#5a1a3a");
+      row.style.setProperty("--g1", ["#7a3a1a", "#6a2a2a", "#5a1a3a", "#2a4a6a", "#3a2a5a", "#2a5a2a", "#2a3a6a", "#4a4a5a", "#6a3a5a", "#7a2a10", "#3a3a3a", "#1a0a0a"][i] ?? "#5a1a3a");
       row.style.setProperty("--g2", "#2a1010");
       const left = el("div", "ch-left");
-      left.append(el("div", "ch-num", `Siege ${i + 1}`), el("div", "ch-name", s.name), el("div", "ch-blurb", open ? `Defenders: ${["fresh recruits", "seasoned guards", "veterans under the Knight Captain", "the mountain garrison, blessed by the Cleric", "the Marshal's last levy, behind walls of black stone", "the Alchemist and his acid, on the red heath"][i] ?? "the castle's best"}` : needCh ? `Clear chapter ${s.needs} first` : "Take the previous siege first"));
+      left.append(el("div", "ch-num", `Siege ${i + 1}`), el("div", "ch-name", s.name), el("div", "ch-blurb", open ? `Defenders: ${s.desc ?? ["fresh recruits", "seasoned guards", "veterans under the Knight Captain", "the mountain garrison, blessed by the Cleric", "the Marshal's last levy, behind walls of black stone", "the Alchemist and his acid, on the red heath"][i] ?? "the castle's best"}` : needCh ? `Clear chapter ${s.needs} first` : "Take the previous siege first"));
+      // Hard sieges say what's against you.
+      const hard = [s.pushes && s.pushes < REVERSE.pushes ? `⏳ ${s.pushes} pushes` : "", s.wall ? `🧱 walls ×${s.wall}` : "", s.income && s.income < 1 ? `💰 chest −${Math.round((1 - s.income) * 100)}%` : "", s.hordeHp && s.hordeHp < 1 ? `🪖 horde −${Math.round((1 - s.hordeHp) * 100)}% HP` : ""].filter(Boolean);
+      if (hard.length) left.append(el("div", "ch-affix", hard.join(" · "))); // (shown while locked too: a taste of what waits)
       // The war card a first win here opens (sieges are won in order, so siege N opens unlock N).
       const prize = WAR_CARDS.find((k) => k.unlock === i + 1);
       if (open && prize && !(rec?.stars ?? 0)) left.append(el("div", "ch-affix", `🃏 Win to unlock: ${CARD_NAME[prize.id] ?? ENEMIES[prize.id].name}`));

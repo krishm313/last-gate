@@ -773,7 +773,10 @@ export function cardOpen(card: { unlock?: number }, won: number): boolean {
   return (card.unlock ?? 0) <= won;
 }
 /** The three sieges: the defenders' upgrade level and hero rise (campaign bot plays them). */
-export const SIEGES: { name: string; chapter: number; perm: number; hero: "ranger" | "knight" | "cleric" | "marshal" | "alchemist"; needs?: number; hordeHp?: number }[] = [
+/** A Siege Lord castle. Hard sieges also set: `legacy` (Royal Legacy capstone level on the defenders),
+ *  `wall` (× wall HP), `pushes` (pushes to take the hall, default REVERSE.pushes), `income` (× War Chest income). */
+export interface SiegeDef { name: string; chapter: number; perm: number; hero: "ranger" | "knight" | "cleric" | "marshal" | "alchemist"; needs?: number; hordeHp?: number; legacy?: number; wall?: number; pushes?: number; income?: number; desc?: string }
+export const SIEGES: SiegeDef[] = [
   { name: "Raid on the Border Keep", chapter: 1, perm: 0, hero: "ranger" },
   { name: "The Keep Stands Ready", chapter: 1, perm: 2, hero: "ranger" },
   { name: "The Captain's Last Stand", chapter: 1, perm: 3, hero: "knight" },
@@ -784,10 +787,26 @@ export const SIEGES: { name: string; chapter: number; perm: number; hero: "range
   /** On the Bloodmoon Moors after the Hollow Keep: the Alchemist's acid melts clumped pushes, so the walls are lower (L8) and the horde a bit tougher. */
   // (hordeHp retuned when the castle stopped repairing mid-push: Frost Citadel 1 → 0.99, Hollow Keep 0.96 → 1, Alchemist 1.08 → 1.01.)
   { name: "The Alchemist's Tower", chapter: 9, perm: 8, hero: "alchemist", needs: 10, hordeHp: 1.01 },
+  // The hard ladder (owner, Nov 29: "way too easy — add a challenging version, an impossible one, more
+  // levels"). Each step stacks maxed upgrades, the Royal Legacy, tougher walls, fewer pushes and a
+  // slower chest; tuned with siegesim (SIEGE=n) so a simple attacker's win rate falls off a cliff.
+  { name: "The Storm Watch", chapter: 11, perm: 10, hero: "knight", needs: 11, hordeHp: 0.82, legacy: 6, wall: 1.08, desc: "the Knight Captain on the storm cliffs" },
+  { name: "The Iron Gate", chapter: 8, perm: 10, hero: "cleric", hordeHp: 1, legacy: 6, wall: 1.1, desc: "the Cleric's garrison behind iron-banded walls" },
+  { name: "The Blossom Bastion", chapter: 12, perm: 10, hero: "marshal", needs: 12, hordeHp: 0.9, legacy: 7, wall: 1.12, pushes: 7, desc: "the Marshal in the twin generals' old fort" },
+  { name: "The Burning Crown", chapter: 7, perm: 10, hero: "alchemist", hordeHp: 1, legacy: 4, wall: 1.05, pushes: 7, income: 0.95, desc: "the Alchemist atop the caldera" },
+  { name: "The Unbroken Wall", chapter: 6, perm: 10, hero: "knight", hordeHp: 0.95, legacy: 5, wall: 1.1, pushes: 6, income: 0.9, desc: "a wall that has never fallen" },
+  { name: "The Impossible Keep", chapter: 10, perm: 10, hero: "marshal", hordeHp: 0.85, legacy: 10, wall: 1.3, pushes: 6, income: 0.85, desc: "everything the realm has left. Good luck." },
 ];
-/** Stars for a taken hall: by push 8 / 6 / 4. */
-export function siegeStars(push: number): number {
-  return push <= 4 ? 3 : push <= 6 ? 2 : push <= REVERSE.pushes ? 1 : 0;
+/** The defenders' camp setup for a siege (shared by the game and siegesim). `base` is campSetupFromSave
+ *  for a save with the siege's perms (and legacy); this applies the siege's own knobs on top. */
+export function siegeSetup(base: CampSetup, s: SiegeDef, won: number): CampSetup {
+  const setup: CampSetup = { ...base, reverse: true, siegesWon: won, hordeHp: s.hordeHp, pushes: s.pushes, income: s.income };
+  if (s.wall && setup.mods) setup.mods = { ...setup.mods, wallHp: setup.mods.wallHp * s.wall };
+  return setup;
+}
+/** Stars for a taken hall: by the last push / three quarters of the way / halfway (8 pushes: 8 / 6 / 4). */
+export function siegeStars(push: number, pushes = REVERSE.pushes): number {
+  return push <= pushes * 0.5 ? 3 : push <= pushes * 0.75 ? 2 : push <= pushes ? 1 : 0;
 }
 /** Lane x positions where the horde can be sent in (left, middle, right). */
 export const LANES_X = [MAP_W * 0.2, MAP_W * 0.5, MAP_W * 0.8];
@@ -801,6 +820,9 @@ export interface ReverseState {
   won: number;
   /** Health multiplier on the horde's units (late sieges hand the attacker a handicap). */
   hordeHp: number;
+  /** Pushes to take the hall in, and × War Chest income (hard sieges). */
+  pushes: number;
+  income: number;
 }
 
 /** Siege Lord: send a war card down a lane. Returns false if it can't be afforded or it isn't a push. */
@@ -895,6 +917,9 @@ export interface CampSetup {
   siegesWon?: number;
   /** Siege Lord: health multiplier on the horde's units (default 1). */
   hordeHp?: number;
+  /** Siege Lord: pushes allowed and × chest income (hard sieges). */
+  pushes?: number;
+  income?: number;
 }
 
 export function createCamp(seed: number, chapter: ChapterDef = CHAPTERS[0]!, setup: CampSetup = {}): Camp {
@@ -997,7 +1022,7 @@ export function createCamp(seed: number, chapter: ChapterDef = CHAPTERS[0]!, set
     eliteChance: setup.eliteChance ?? 0,
     tideEvery: setup.tideEvery ?? 0,
     classicBlessings: setup.classicBlessings ?? false,
-    reverse: setup.reverse ? { chest: REVERSE.startChest, result: null, deployed: 0, broken: 0, won: setup.siegesWon ?? 0, hordeHp: setup.hordeHp ?? 1 } : null,
+    reverse: setup.reverse ? { chest: REVERSE.startChest, result: null, deployed: 0, broken: 0, won: setup.siegesWon ?? 0, hordeHp: setup.hordeHp ?? 1, pushes: setup.pushes ?? REVERSE.pushes, income: setup.income ?? 1 } : null,
     tideTimer: setup.tideEvery ?? 0,
     heroLevel: 1,
     heroXp: 0,
@@ -3076,7 +3101,7 @@ export function step(c: Camp, input: CampInput): void {
   } else {
     c.waveTime += STEP;
     while (c.queue.length && c.queue[0]!.at <= c.waveTime) spawnEnemy(c, c.queue.shift()!);
-    if (c.reverse) c.reverse.chest = Math.min(REVERSE.cap, c.reverse.chest + REVERSE.income * STEP);
+    if (c.reverse) c.reverse.chest = Math.min(REVERSE.cap, c.reverse.chest + REVERSE.income * c.reverse.income * STEP);
     else if (c.waveTime >= 6 && c.waveTime - STEP < 6) maybeSpawnThief(c);
     // Nightmare: every Nth non-boss night, a Blood Moon surge rises partway through.
     const be = c.chapter.bloodEvery;
@@ -3135,7 +3160,7 @@ export function step(c: Camp, input: CampInput): void {
   // stays on the field; the defenders' buildings unlock as usual); after the last push, the defenders win.
   if (c.reverse) {
     if (c.phase === "wave" && c.waveTime >= REVERSE.push) {
-      if (c.wave >= REVERSE.pushes) {
+      if (c.wave >= c.reverse.pushes) {
         c.phase = "won";
         c.reverse.result = "lose";
         c.events.push({ type: "won" });
