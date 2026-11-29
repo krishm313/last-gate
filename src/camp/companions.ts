@@ -210,10 +210,19 @@ export class Companions {
       for (let i = 4; i >= 1; i--) env.drawBlob(ctx, env.blob("orbglow", [[0, "rgba(200,150,255,0.95)"], [1, "rgba(120,60,255,0)"]]), -i * 6, 0, 9 - i, 8 - i, 0.22 * (5 - i));
       env.drawBlob(ctx, env.blob("orbglow", [[0, "rgba(200,150,255,0.95)"], [1, "rgba(120,60,255,0)"]]), 0, 0, 16, 16, 0.8);
       ctx.globalCompositeOperation = "source-over";
+      // Core: a white-hot centre fading through lilac to violet (no hard outline — it's light, not a disc),
+      // with two motes circling it.
+      const core = ctx.createRadialGradient(-1, -1, 0.3, 0, 0, 5.4);
+      core.addColorStop(0, "#ffffff");
+      core.addColorStop(0.45, "#e6d4ff");
+      core.addColorStop(1, "rgba(140,80,255,0.15)");
+      ctx.fillStyle = core;
+      ctx.beginPath(); ctx.arc(0, 0, 5.4, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = "#f4ecff";
-      ctx.strokeStyle = "#5a2ab0";
-      ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.arc(0, 0, 4.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      for (let k = 0; k < 2; k++) {
+        const ang = env.time * 14 + a.id + k * Math.PI;
+        ctx.beginPath(); ctx.arc(Math.cos(ang) * 7.5, Math.sin(ang) * 3.2, 1.1, 0, Math.PI * 2); ctx.fill();
+      }
       if (env.fx.particles.length < 400 && Math.floor(env.time * 30 + a.id) % 3 === 0) {
         ctx.restore();
         env.fx.burst(a.x, a.y - 8, "#c8a0ff", 1, 40, { max: 0.3, size: 2, gravity: 0, shape: "dot" });
