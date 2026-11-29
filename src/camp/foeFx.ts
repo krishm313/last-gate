@@ -5,11 +5,12 @@ import type { Camp, Enemy } from "./sim";
 import { drawAnim, animFrame } from "./sprites";
 import { HALL, WALL_THICK, WALL_Y } from "./world";
 import { INK, softShadow } from "./art";
+import { drawCreature } from "./creatures";
 
 /** What these effects need from the renderer. */
 /** Kite Rider sail: half-width, height above / below the crossbar (px), and how long a cut-loose kite takes to fly off (s). */
 /** (lift: sail centre above the foe point; rider: goblin size; hang: rider feet below it.) */
-const KITE = { w: 20, h: 30, b: 12, away: 1.4, lift: 48, rider: 27, hang: 10 };
+const KITE = { w: 20, h: 30, b: 12, away: 1.4, lift: 48, rider: 27, hang: 10, size: 32 };
 
 export interface FoeFxEnv {
   time: number;
@@ -135,9 +136,20 @@ export class FoeFx {
     const kx = e.x, ky = e.y - KITE.lift + Math.sin(c.time * 1.9 + e.sway) * 3;
     // Shadow far below on the ground (it flies high).
     softShadow(ctx, e.x + 14, e.y + 30, r * 1.3, r * 0.4, 0.2);
+    // The 3D-rendered kite (billowing sail, tail streaming); the vector sail below is the fallback.
+    const k3d = drawCreature(ctx, "kite", "fly", c.time * 1.6 + e.sway, kx, ky, KITE.size, { rot: sway });
+    if (k3d && flash) {
+      ctx.save();
+      ctx.translate(kx, ky); ctx.rotate(sway);
+      ctx.globalCompositeOperation = "lighter";
+      ctx.fillStyle = "rgba(255,255,255,0.35)";
+      ctx.beginPath(); ctx.moveTo(0, -KITE.h); ctx.lineTo(KITE.w, 0); ctx.lineTo(0, KITE.b); ctx.lineTo(-KITE.w, 0); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
     ctx.save();
     ctx.translate(kx, ky);
     ctx.rotate(sway);
+    if (k3d) ctx.globalAlpha = 0; // (sail and tail come from the render; the riders below still draw)
     // Tail: a wavy cord with three little bows, trailing back up the field.
     ctx.strokeStyle = "#5a3a20";
     ctx.lineWidth = 1.2;
@@ -191,6 +203,8 @@ export class FoeFx {
     for (const k of this.kitesAway) {
       const u = (env.time - k.t) / KITE.away;
       if (u >= 1) continue;
+      // Cut loose: the 3D kite tumbles away (vector diamond as the fallback).
+      if (drawCreature(ctx, "kite", "fly", env.time * 3, k.x + u * 90 * k.spin, k.y - 40 - u * 160, KITE.size * (1 - u * 0.5), { rot: u * 5 * k.spin, alpha: 1 - u })) continue;
       ctx.save();
       ctx.globalAlpha = 1 - u;
       ctx.translate(k.x + u * 90 * k.spin, k.y - 40 - u * 160);

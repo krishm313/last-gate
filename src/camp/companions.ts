@@ -1,6 +1,7 @@
 // The hero's companion pet and hero-weapon projectiles (phase 9 C9/C10), split out of render.ts (phase 10 B3).
 import type { Fx } from "../render/fx";
 import type { Camp } from "./sim";
+import { drawCreature } from "./creatures";
 import { INK, softShadow } from "./art";
 
 /** What these draws need from the renderer. */
@@ -11,10 +12,10 @@ export interface CompanionEnv {
   drawBlob(ctx: CanvasRenderingContext2D, b: HTMLCanvasElement, x: number, y: number, rx: number, ry?: number, alpha?: number): void;
 }
 
-/** Hound: seconds standing still before it sits, draw scale. Falcon: cruising height over its ground spot (above the
+/** (size: world units per scene unit for the 3D-rendered sprite.) Hound: seconds standing still before it sits, draw scale. Falcon: cruising height over its ground spot (above the
  *  King's coin stack), wingbeat (rad/s), draw scale. */
-const HOUND = { sitAfter: 1.2, scale: 1.25 };
-const FALCON = { alt: 72, beat: 14, scale: 1.25 };
+const HOUND = { sitAfter: 1.2, scale: 1.25, size: 27 };
+const FALCON = { alt: 72, beat: 14, scale: 1.25, size: 21 };
 
 export class Companions {
   /** Companion pet, drawn as small vector rigs (the old baked sprites hopped about whole, shadow and all).
@@ -41,6 +42,17 @@ export class Companions {
     const running = p.moving && sp > 0.15;
     const sit = !running && pv.still > HOUND.sitAfter ? Math.min(1, (pv.still - HOUND.sitAfter) / 0.25) : 0;
     const g = pv.ph; // gait phase
+    // The 3D-rendered hound (gallop / stand / sit, its shadow baked in); the vector rig below is the
+    // fallback while the atlas loads.
+    const anim = running ? "run" : sit > 0.5 ? "sit" : "idle";
+    if (drawCreature(ctx, "hound", anim, running ? g / (Math.PI * 2) : t * 0.7, p.x, p.y + 1, HOUND.size, { flip: pv.flip })) {
+      if (env.time - pv.fetchAt < 0.45) {
+        ctx.fillStyle = "#ffd84a"; ctx.strokeStyle = "#8a5a10"; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(p.x + (pv.flip ? -1 : 1) * 17, p.y - 13, 3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+      if (running && env.fx.particles.length < 400 && Math.abs(Math.sin(g)) < 0.12) env.fx.burst(p.x, p.y + 1, "rgba(200,184,150,0.6)", 1, 22, { max: 0.35, size: 3, gravity: -10, drag: 4 });
+      return;
+    }
     const bob = running ? -Math.abs(Math.sin(g)) * 2.2 : Math.sin(t * 3) * 0.3;
     softShadow(ctx, p.x, p.y + 1, 15 * HOUND.scale, 4.5 * HOUND.scale, 0.3);
     ctx.save();
@@ -136,6 +148,12 @@ export class Companions {
     const diving = p.state === "dive";
     const alt = diving ? 16 : FALCON.alt + Math.sin(t * 1.8) * 3;
     softShadow(ctx, p.x, p.y + 4, diving ? 9 : 7, diving ? 3.2 : 2.4, diving ? 0.3 : 0.16);
+    // The 3D-rendered falcon seen from above, turned to its heading (vector fallback below).
+    const flaps = !diving && (p.state !== "follow" || Math.sin(t * 0.9) > 0.55);
+    if (drawCreature(ctx, "falcon", diving ? "dive" : flaps ? "flap" : "glide", diving ? 0 : flaps ? (t * FALCON.beat) / (Math.PI * 2) : t * 0.6, p.x, p.y - alt, FALCON.size, { rot: pv.head })) {
+      if (diving && env.fx.particles.length < 400 && Math.floor(t * 30) % 2 === 0) env.fx.burst(p.x, p.y - alt, "rgba(255,255,255,0.7)", 1, 10, { max: 0.2, size: 2.2, gravity: 0, shape: "dot" });
+      return;
+    }
     ctx.save();
     ctx.translate(p.x, p.y - alt);
     ctx.rotate(pv.head);

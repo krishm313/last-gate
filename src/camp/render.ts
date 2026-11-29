@@ -3,6 +3,7 @@ import { FoeFx, type FoeFxEnv } from "./foeFx";
 import { BossFx, type BossFxEnv } from "./bossFx";
 import { WeatherFx, type WeatherEnv } from "./weather";
 import { drawDayLife, PERCH, type DayLifeEnv } from "./dayLife";
+import { drawCreature } from "./creatures";
 import { BANNER_BY_ID } from "../core/banners";
 import { Fx } from "../render/fx";
 import { BAT_ATLAS, DECOR_ATLAS, DRAGON_ATLAS, PROP_ATLAS, WALL_ATLAS } from "./propAtlas";
@@ -66,6 +67,8 @@ const WINDOW_GLOW: Partial<Record<string, { base: number; spill: number; pts: [n
 /** Defender-side events whose popups are hidden from the attacker in Siege Lord. */
 const NO_SHAKE: Vec = { x: 0, y: 0 };
 /** Frostpeak's snowman (render only): where he stands, and how close the King must come to bump him over. */
+/** Meadow hens: world units per scene unit for the 3D-rendered sprite. */
+const CHICKEN_SIZE = 21;
 const SNOWMAN = { x: 200, y: 1160, bump: 20 };
 /** How much the night's darkness thins around each foe (0..1) so the horde reads out in the black. */
 const MOONLIT = 0.78;
@@ -2879,6 +2882,10 @@ export class CampRenderer {
     const hop = walking ? Math.abs(Math.sin(ch.step * 0.5)) * (ch.flee > 0 ? 3 : 1.2) : 0;
     // Pecking: quick head dips in little bursts.
     const pk = ch.peck ? Math.max(0, Math.sin(this.time * 14 + ch.seed * 5)) * (Math.sin(this.time * 1.7 + ch.seed) > 0 ? 1 : 0) : 0;
+    // The 3D-rendered hen (faces +x in the render; the vector one below faced left): walk / peck / flap.
+    const anim = ch.flee > 0 ? "flap" : walking ? "walk" : "peck";
+    const u = anim === "walk" ? ch.step * 0.055 : anim === "flap" ? this.time * 3.2 + ch.seed : this.time * 0.45 + ch.seed;
+    if (drawCreature(ctx, "chicken", anim, u, ch.x, ch.y + 1, CHICKEN_SIZE, { flip: !ch.flip, alpha: fade })) return;
     ctx.save();
     ctx.globalAlpha *= fade;
     softShadow(ctx, ch.x, ch.y + 1, 7.5, 2.6, 0.3);
@@ -3860,6 +3867,8 @@ export class CampRenderer {
       const x = this.screenX(e.x, o) + sh.x, y = this.screenY(this.uprightY(e.y - r * 0.5 - (e.def.flying ? 10 : 0), e.y), o) + sh.y;
       if (x < -40 || x > VIEW_W + 40 || y < -40 || y > VIEW_H + 40) continue;
       this.drawBlob(g, cut, x, y, r * 1.8, r * 2.2, MOONLIT);
+      // Kite Riders fly their kite well above them: moonlight it too.
+      if (e.def.kite) this.drawBlob(g, cut, x, y - 44, 30, 36, MOONLIT);
     }
     ctx.drawImage(L, 0, 0, VIEW_W, VIEW_H);
     // Wall torches stand on a short wooden pole with an iron cup, seen as a silhouette lit warm
