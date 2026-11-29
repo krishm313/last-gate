@@ -1041,7 +1041,8 @@ export class CampRenderer {
           // The riders let go: a puff where they land, a warning, and the empty kite flutters away.
           this.foeFx.kitesAway.push({ x: ev.x, y: ev.y, t: this.time, spin: ev.x > HALL.x ? 1 : -1 });
           fx.burst(ev.x, ev.y + 8, "rgba(206,190,160,0.85)", 8, 60, { max: 0.6, size: 6, gravity: -12, drag: 3 });
-          fx.number(ev.x, ev.y - 40, "Raiders inside!", "#ffb0a0", 14, 1);
+          // (Kites often drop together: one callout per second, not a pile of overlapping ones.)
+          if (this.time - this.raidersCallAt > 1) { this.raidersCallAt = this.time; fx.number(ev.x, ev.y - 40, "Raiders inside!", "#ffb0a0", 14, 1); }
           break;
         case "unload":
           // The ramp slams down on the palisade: splinters, dust, a thud — and climbers pouring over.
@@ -4457,6 +4458,8 @@ export class CampRenderer {
     ctx.restore();
   }
 
+  /** When the last "Raiders inside!" callout went up (throttled). */
+  private raidersCallAt = -9;
   /** Frostpeak's snowman: when he was knocked down (or null while standing). Rebuilt each dawn. */
   private snowmanDown: number | null = null;
   private snowmanPhase = "";
