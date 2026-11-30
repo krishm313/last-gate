@@ -779,32 +779,36 @@ export function cardOpen(card: { unlock?: number }, won: number): boolean {
 /** The three sieges: the defenders' upgrade level and hero rise (campaign bot plays them). */
 /** A Siege Lord castle. Hard sieges also set: `legacy` (Royal Legacy capstone level on the defenders),
  *  `wall` (× wall HP), `pushes` (pushes to take the hall, default REVERSE.pushes), `income` (× War Chest income). */
-export interface SiegeDef { name: string; chapter: number; perm: number; hero: "ranger" | "knight" | "cleric" | "marshal" | "alchemist"; needs?: number; hordeHp?: number; legacy?: number; wall?: number; pushes?: number; income?: number; desc?: string }
+export interface SiegeDef { name: string; chapter: number; perm: number; hero: "ranger" | "knight" | "cleric" | "marshal" | "alchemist"; needs?: number; hordeHp?: number; legacy?: number; wall?: number; pushes?: number; income?: number; desc?: string;
+  /** Gold the defenders have already spent on their defences when the siege starts (owner: "start the defenders at higher levels"). */
+  fortified?: number }
 export const SIEGES: SiegeDef[] = [
-  { name: "Raid on the Border Keep", chapter: 1, perm: 0, hero: "ranger" },
-  { name: "The Keep Stands Ready", chapter: 1, perm: 2, hero: "ranger" },
-  { name: "The Captain's Last Stand", chapter: 1, perm: 3, hero: "knight" },
+  { name: "Raid on the Border Keep", chapter: 1, perm: 0, hero: "ranger", fortified: 160 },
+  { name: "The Keep Stands Ready", chapter: 1, perm: 2, hero: "ranger", fortified: 90 },
+  { name: "The Captain's Last Stand", chapter: 1, perm: 3, hero: "knight", fortified: 150 },
   /** On Frostpeak's snow (needs chapter 6 cleared); the chapter's horde strength helps the attacker, so the walls are much stronger. */
-  { name: "The Frost Citadel", chapter: 6, perm: 6, hero: "cleric", needs: 6, hordeHp: 0.99 },
+  { name: "The Frost Citadel", chapter: 6, perm: 6, hero: "cleric", needs: 6, hordeHp: 0.99, fortified: 75 },
   /** The finale on the Hollow Throne's ground: max-level walls under the Marshal; the horde is a touch frailer there. */
-  { name: "The Hollow Keep", chapter: 10, perm: 10, hero: "marshal", needs: 10, hordeHp: 1 },
+  { name: "The Hollow Keep", chapter: 10, perm: 10, hero: "marshal", needs: 10, hordeHp: 1, fortified: 70 },
   /** On the Bloodmoon Moors after the Hollow Keep: the Alchemist's acid melts clumped pushes, so the walls are lower (L8) and the horde a bit tougher. */
   // (hordeHp retuned when the castle stopped repairing mid-push: Frost Citadel 1 → 0.99, Hollow Keep 0.96 → 1, Alchemist 1.08 → 1.01.)
-  { name: "The Alchemist's Tower", chapter: 9, perm: 8, hero: "alchemist", needs: 10, hordeHp: 1.01 },
+  { name: "The Alchemist's Tower", chapter: 9, perm: 8, hero: "alchemist", needs: 10, hordeHp: 1.01, fortified: 82 },
   // The hard ladder (owner, Nov 29: "way too easy — add a challenging version, an impossible one, more
   // levels"). Each step stacks maxed upgrades, the Royal Legacy, tougher walls, fewer pushes and a
   // slower chest; tuned with siegesim (SIEGE=n) so a simple attacker's win rate falls off a cliff.
-  { name: "The Storm Watch", chapter: 11, perm: 10, hero: "knight", needs: 11, hordeHp: 0.82, legacy: 6, wall: 1.08, desc: "the Knight Captain on the storm cliffs" },
-  { name: "The Iron Gate", chapter: 8, perm: 10, hero: "cleric", hordeHp: 1, legacy: 6, wall: 1.1, desc: "the Cleric's garrison behind iron-banded walls" },
-  { name: "The Blossom Bastion", chapter: 12, perm: 10, hero: "marshal", needs: 12, hordeHp: 0.9, legacy: 7, wall: 1.12, pushes: 7, desc: "the Marshal in the twin generals' old fort" },
-  { name: "The Burning Crown", chapter: 7, perm: 10, hero: "alchemist", hordeHp: 1, legacy: 4, wall: 1.05, pushes: 7, income: 0.95, desc: "the Alchemist atop the caldera" },
-  { name: "The Unbroken Wall", chapter: 6, perm: 10, hero: "knight", hordeHp: 0.95, legacy: 5, wall: 1.1, pushes: 6, income: 0.9, desc: "a wall that has never fallen" },
-  { name: "The Impossible Keep", chapter: 10, perm: 10, hero: "marshal", hordeHp: 0.85, legacy: 10, wall: 1.3, pushes: 6, income: 0.85, desc: "everything the realm has left. Good luck." },
+  { name: "The Storm Watch", chapter: 11, perm: 10, hero: "knight", needs: 11, hordeHp: 0.82, legacy: 6, wall: 1.08, desc: "the Knight Captain on the storm cliffs", fortified: 25 },
+  { name: "The Iron Gate", chapter: 8, perm: 10, hero: "cleric", hordeHp: 1, legacy: 6, wall: 1.1, desc: "the Cleric's garrison behind iron-banded walls", fortified: 15 },
+  { name: "The Blossom Bastion", chapter: 12, perm: 10, hero: "marshal", needs: 12, hordeHp: 0.9, legacy: 7, wall: 1.12, pushes: 7, desc: "the Marshal in the twin generals' old fort", fortified: 15 },
+  { name: "The Burning Crown", chapter: 7, perm: 10, hero: "alchemist", hordeHp: 1, legacy: 4, wall: 1.05, pushes: 7, income: 0.95, desc: "the Alchemist atop the caldera", fortified: 15 },
+  { name: "The Unbroken Wall", chapter: 6, perm: 10, hero: "knight", hordeHp: 0.95, legacy: 5, wall: 1.1, pushes: 6, income: 0.9, desc: "a wall that has never fallen", fortified: 15 },
+  { name: "The Impossible Keep", chapter: 10, perm: 10, hero: "marshal", hordeHp: 0.85, legacy: 10, wall: 1.3, pushes: 6, income: 0.85, desc: "everything the realm has left. Good luck.", fortified: 30 },
 ];
 /** The defenders' camp setup for a siege (shared by the game and siegesim). `base` is campSetupFromSave
  *  for a save with the siege's perms (and legacy); this applies the siege's own knobs on top. */
+/** Buildings a fortified siege castle starts with built up (not the economy: lumber, forge, repairs). */
+const FORTIFY_KINDS: PlotKind[] = ["hall", "tower", "catapult", "mage", "spikes", "barracks", "healer", "fortify", "watch", "ballista"];
 export function siegeSetup(base: CampSetup, s: SiegeDef, won: number): CampSetup {
-  const setup: CampSetup = { ...base, reverse: true, siegesWon: won, hordeHp: s.hordeHp, pushes: s.pushes, income: s.income };
+  const setup: CampSetup = { ...base, reverse: true, siegesWon: won, hordeHp: s.hordeHp, pushes: s.pushes, income: s.income, fortified: s.fortified };
   if (s.wall && setup.mods) setup.mods = { ...setup.mods, wallHp: setup.mods.wallHp * s.wall };
   return setup;
 }
@@ -923,6 +927,8 @@ export interface CampSetup {
   hordeHp?: number;
   /** Siege Lord: pushes allowed and × chest income (hard sieges). */
   pushes?: number;
+  /** Siege Lord: a head start of gold the defenders have already spent on their defences when the siege begins. */
+  fortified?: number;
   income?: number;
 }
 
@@ -1053,6 +1059,24 @@ export function createCamp(seed: number, chapter: ChapterDef = CHAPTERS[0]!, set
     events: [],
   };
   for (const id of setup.startBlessings ?? []) applyBlessing(camp, id);
+  // Siege Lord: a fortified castle starts with its defences already built (owner, Nov 30: "siege is too easy —
+  // have the defenders start off at higher levels"). The hall first (it opens the extra tower slots).
+  if (setup.fortified) {
+    // Spend a head start of gold before the first push, cheapest next level first (how the defending bot
+    // builds), on the buildings already open — the hall first, since it opens two more tower slots.
+    let gold = setup.fortified;
+    const hall = camp.plots.find((p) => p.kind === "hall");
+    if (hall && hall.level === 0 && gold >= plotCost(hall)) { gold -= plotCost(hall); completePlot(camp, hall); }
+    for (;;) {
+      const open = camp.plots.filter((p) => FORTIFY_KINDS.includes(p.kind) && !p.locked && p.level < Math.min(p.maxLevel, PRE_MASTERY[p.kind] ?? p.maxLevel));
+      const next = open.sort((a, b) => plotCost(a) - plotCost(b))[0];
+      if (!next || plotCost(next) > gold) break;
+      gold -= plotCost(next);
+      completePlot(camp, next);
+    }
+    const towers = camp.plots.filter((p) => p.kind === "tower" && p.level >= TOWER_SPEC_LEVEL && !p.spec);
+    towers.forEach((p, i) => chooseTowerSpec(camp, p.id, (["frost", "fire", "volley"] as TowerSpec[])[i % 3]!));
+  }
   camp.events = [];
   return camp;
 }

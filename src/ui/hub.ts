@@ -676,7 +676,7 @@ export class Hub {
       const left = el("div", "ch-left");
       left.append(el("div", "ch-num", `Siege ${i + 1}`), el("div", "ch-name", s.name), el("div", "ch-blurb", open ? `Defenders: ${s.desc ?? ["fresh recruits", "seasoned guards", "veterans under the Knight Captain", "the mountain garrison, blessed by the Cleric", "the Marshal's last levy, behind walls of black stone", "the Alchemist and his acid, on the red heath"][i] ?? "the castle's best"}` : needCh ? `Clear chapter ${s.needs} first` : "Take the previous siege first"));
       // Hard sieges say what's against you.
-      const hard = [s.pushes && s.pushes < REVERSE.pushes ? `⏳ ${s.pushes} pushes` : "", s.wall ? `🧱 walls ×${s.wall}` : "", s.income && s.income < 1 ? `💰 chest −${Math.round((1 - s.income) * 100)}%` : "", s.hordeHp && s.hordeHp < 1 ? `🪖 horde −${Math.round((1 - s.hordeHp) * 100)}% HP` : ""].filter(Boolean);
+      const hard = [s.fortified ? `🏰 defences pre-built (${s.fortified} gold)` : "", s.pushes && s.pushes < REVERSE.pushes ? `⏳ ${s.pushes} pushes` : "", s.wall ? `🧱 walls ×${s.wall}` : "", s.income && s.income < 1 ? `💰 chest −${Math.round((1 - s.income) * 100)}%` : "", s.hordeHp && s.hordeHp < 1 ? `🪖 horde −${Math.round((1 - s.hordeHp) * 100)}% HP` : ""].filter(Boolean);
       if (hard.length) left.append(el("div", "ch-affix", hard.join(" · "))); // (shown while locked too: a taste of what waits)
       // The war card a first win here opens (sieges are won in order, so siege N opens unlock N).
       const prize = WAR_CARDS.find((k) => k.unlock === i + 1);

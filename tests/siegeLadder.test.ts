@@ -47,3 +47,15 @@ describe("Siege Lord ladder saves", () => {
     SIEGES.forEach((_, i) => expect(back.mini[`siege${i + 1}`]?.stars, `siege${i + 1}`).toBe(2));
   });
 });
+
+describe("fortified siege castles (owner Nov 30: defenders start at higher levels)", () => {
+  it("every siege gives the defenders a head start, spent on defences before the first push", () => {
+    for (const s of SIEGES) expect(s.fortified ?? 0, s.name).toBeGreaterThan(0);
+    const s = SIEGES[0]!;
+    const plain = createCamp(1, CHAPTER_BY_ID[s.chapter]!, { ...campSetupFromSave(newSave()), reverse: true });
+    const c = createCamp(1, CHAPTER_BY_ID[s.chapter]!, siegeSetup(campSetupFromSave(newSave()), s, 0));
+    const levels = (k: typeof c) => k.plots.reduce((a, p) => a + p.level, 0);
+    expect(levels(c)).toBeGreaterThan(levels(plain));
+    expect(c.plots.filter((p) => p.kind === "tower" && p.level > 0).length).toBeGreaterThan(plain.plots.filter((p) => p.kind === "tower" && p.level > 0).length);
+  });
+});

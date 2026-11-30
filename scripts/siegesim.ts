@@ -11,7 +11,7 @@ const runs = Number(process.argv[2] ?? 10);
 // (Tuning: WALL / HORDE / PUSHES / INCOME / LEGACY override the ladder siege's own values.)
 const env = (k: string) => (process.env[k] !== undefined ? Number(process.env[k]) : undefined);
 const base = process.env.SIEGE ? SIEGES[Number(process.env.SIEGE) - 1]! : null;
-const ladder = base ? { ...base, wall: env("WALL") ?? base.wall, hordeHp: env("HORDE") ?? base.hordeHp, pushes: env("PUSHES") ?? base.pushes, income: env("INCOME") ?? base.income, legacy: env("LEGACY") ?? base.legacy } : null;
+const ladder = base ? { ...base, wall: env("WALL") ?? base.wall, hordeHp: env("HORDE") ?? base.hordeHp, pushes: env("PUSHES") ?? base.pushes, income: env("INCOME") ?? base.income, legacy: env("LEGACY") ?? base.legacy, fortified: env("FORT") ?? base.fortified } : null;
 const chapter = CHAPTER_BY_ID[ladder ? ladder.chapter : Number(process.argv[3] ?? 1)]!;
 const perm = ladder ? ladder.perm : Number(process.argv[4] ?? 0);
 const won = ladder ? Number(process.env.SIEGE) - 1 : Number(process.argv[5] ?? 0);

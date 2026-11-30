@@ -297,6 +297,7 @@ Big features land in safe slices (sim + test first, then visuals), each slice sh
 ## Shipped (newest first)
 - Perf fix (found by the late-game check): the boss arena's edge tint was a full-screen gradient fill every frame — boss nights had crept from 4.4 to 10.5 ms per frame (52 ms at 4× slowed CPU). It's now pre-drawn once per theme into a small canvas and stretched over the view: 5.4 ms (≈24 ms at 4×), looks the same. Also the kingdom view's animation now pauses whenever the hub is hidden.
 - Polish (playtest of a banner win on chapter 10): the end screen's gold breakdown now has a "🚩 Conquest" row, so the rows add up to "Gold earned" (the Conquest payout was in the total but had no line).
+- **Siege Lord is much harder**: every castle now starts with its defences already built up (more and higher-level towers and buildings before your first push) — even the first siege fights back.
 - **3D-rendered animals**: the Hound, Falcon, the camp hens and the Kite Rider's kite are now real 3D models animated frame by frame (gallop, sit, wingbeats, head-bob pecking, billowing sail) instead of flat 2D drawings.
 - Visitors: you now deal with the merchant, shrine or Sellsword by standing on a marked spot beside them, instead of on top of them.
 - **Pets redone**: the Hound now gallops with real leg motion, wags, sits beside you when you stop and only crosses the wall through the gate; the Falcon is a proper raptor with real wingbeats that circles above you and stoops on foes.
