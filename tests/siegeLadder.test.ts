@@ -59,3 +59,10 @@ describe("fortified siege castles (owner Nov 30: defenders start at higher level
     expect(c.plots.filter((p) => p.kind === "tower" && p.level > 0).length).toBeGreaterThan(plain.plots.filter((p) => p.kind === "tower" && p.level > 0).length);
   });
 });
+
+describe("Daily Siege head start", () => {
+  it("every chapter's daily castle starts with defences pre-built", async () => {
+    const { dailySiegeFor } = await import("../src/core/dailySiege");
+    for (let ch = 1; ch <= 12; ch++) expect(dailySiegeFor("2026-11-30", [ch]).fortified, `ch${ch}`).toBeGreaterThan(0);
+  });
+});

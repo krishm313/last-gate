@@ -13,7 +13,15 @@ export interface DailySiege {
   hero: HeroId;
   perm: number;
   name: string;
+  /** Gold of defences the castle has already built when the siege starts (see DAILY_FORT). */
+  fortified: number;
 }
+
+/** The Daily Siege's head start by chapter (owner, Nov 30: "siege too easy — start the defenders higher").
+ *  Measured with siegesim STRAT=focus (24 runs, a simple strong attacker) for ≈ 45–75% attacker wins; chapters
+ *  differ a lot because the chapter also sets how tough your horde is. (Chapter 4 stays easy: only a few
+ *  buildings are open before the first push, so a bigger head start buys nothing more there.) */
+export const DAILY_FORT: Record<number, number> = { 1: 100, 2: 320, 3: 150, 4: 450, 5: 200, 6: 70, 7: 230, 8: 70, 9: 200, 10: 150, 11: 260, 12: 170 };
 
 export const DAILY_SIEGE_PRIZE = 250;
 const HERO_WALLS: Partial<Record<HeroId, number>> = { ranger: 1, pyro: 2, alchemist: 2 };
@@ -37,7 +45,7 @@ export function dailySiegeFor(date: string, cleared: number[]): DailySiege {
   const perm = Math.max(0, Math.min(10, Math.round(chapter * 0.6) + wobble - (HERO_WALLS[hero] ?? 0)));
   const ch = CHAPTERS.find((c) => c.id === chapter)!;
   const who = HEROES.find((x) => x.id === hero)!.name.replace(/^The /, "");
-  return { date, chapter, hero, perm, name: `${who} holds ${ch.name}` };
+  return { date, chapter, hero, perm, name: `${who} holds ${ch.name}`, fortified: DAILY_FORT[chapter] ?? 150 };
 }
 
 /** Whether today's prize is still to win (kept in stats.dsiegeDay as a day number). */
