@@ -197,7 +197,9 @@ export function drawSprite(ctx: CanvasRenderingContext2D, name: SpriteName, x: n
 export type AnimChar =
   | "king" | "horde_horned" | "brute" | "horde_archer" | "knight_ally" | "knight_ally_back" | "king_back" | "archer_ally"
   // Palette variants of the horde sheets (scripts/anim/recolor.py): same frames, variant colours.
-  | "goblin_anim" | "sapper_anim" | "goblin_mob_anim" | "goblin_thief_anim" | "boss_anim" | "hollowking_anim" | "king_vet" | "king_back_vet";
+  | "goblin_anim" | "sapper_anim" | "goblin_mob_anim" | "goblin_thief_anim" | "boss_anim" | "hollowking_anim" | "king_vet" | "king_back_vet"
+  // Per-boss looks: the boss sheet gradient-mapped to each boss's colours (scripts/anim/bosses.py).
+  | "boss_troll" | "boss_warlord" | "boss_golem" | "boss_colossus" | "boss_magma" | "boss_drowned" | "boss_bloodlord" | "boss_thundergiant" | "boss_jadegeneral" | "boss_crimsongeneral";
 export type AnimName = "idle" | "walk" | "attack" | "hit" | "death";
 
 const ROWS: Record<AnimName, { row: number; frames: number }> = {
@@ -225,6 +227,16 @@ const ATLAS: Record<AnimChar, { w: number; h: number; foot: number }> = {
   boss_anim: { w: 219, h: 200, foot: 194 },
   // The Hollow King: the boss sheet recoloured pale and violet (deathly skin, violet armour).
   hollowking_anim: { w: 219, h: 200, foot: 194 },
+  boss_troll: { w: 219, h: 200, foot: 194 },
+  boss_warlord: { w: 219, h: 200, foot: 194 },
+  boss_golem: { w: 219, h: 200, foot: 194 },
+  boss_colossus: { w: 219, h: 200, foot: 194 },
+  boss_magma: { w: 219, h: 200, foot: 194 },
+  boss_drowned: { w: 219, h: 200, foot: 194 },
+  boss_bloodlord: { w: 219, h: 200, foot: 194 },
+  boss_thundergiant: { w: 219, h: 200, foot: 194 },
+  boss_jadegeneral: { w: 219, h: 200, foot: 194 },
+  boss_crimsongeneral: { w: 219, h: 200, foot: 194 },
   // The Crimson King (Veteran look): the King's sheets recoloured black, crimson and gold.
   king_vet: { w: 214, h: 200, foot: 194 },
   king_back_vet: { w: 194, h: 200, foot: 196 },
@@ -594,15 +606,15 @@ export const ENEMY_ANIMS: Record<string, { name: AnimChar; h: number }> = {
   mob: { name: "goblin_mob_anim", h: 3.5 },
   thief: { name: "goblin_thief_anim", h: 4.45 },
   ogre: { name: "boss_anim", h: 2.7 },
-  troll: { name: "boss_anim", h: 2.7 },
-  warlord: { name: "boss_anim", h: 2.6 },
-  golem: { name: "boss_anim", h: 2.45 },
-  colossus: { name: "boss_anim", h: 2.35 },
-  magma: { name: "boss_anim", h: 2.3 },
-  drowned: { name: "boss_anim", h: 2.35 },
-  bloodlord: { name: "boss_anim", h: 2.3 },
+  troll: { name: "boss_troll", h: 2.7 },
+  warlord: { name: "boss_warlord", h: 2.6 },
+  golem: { name: "boss_golem", h: 2.45 },
+  colossus: { name: "boss_colossus", h: 2.35 },
+  magma: { name: "boss_magma", h: 2.3 },
+  drowned: { name: "boss_drowned", h: 2.35 },
+  bloodlord: { name: "boss_bloodlord", h: 2.3 },
   hollowking: { name: "hollowking_anim", h: 2.4 },
-  thundergiant: { name: "boss_anim", h: 2.3 },
-  jadegeneral: { name: "boss_anim", h: 2.45 },
-  crimsongeneral: { name: "boss_anim", h: 2.45 },
+  thundergiant: { name: "boss_thundergiant", h: 2.3 },
+  jadegeneral: { name: "boss_jadegeneral", h: 2.45 },
+  crimsongeneral: { name: "boss_crimsongeneral", h: 2.45 },
 };

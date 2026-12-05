@@ -295,6 +295,7 @@ Big features land in safe slices (sim + test first, then visuals), each slice sh
   below ch6 (its night-5 Golem mid-boss is a wall at low upgrades) — inside noise at 10 runs; watch.
 
 ## Shipped (newest first)
+- Every boss looks like itself: stone Golem, bronze Colossus, smouldering Magma, sea-green Drowned, pale Blood Lord, storm-blue Thunder Giant, jade and crimson Generals, mossy Troll, iron Warlord (they all shared the ogre's look before).
 - Moonlit nights: light falls from the moon top-left, deeper shadow at the edges, less murk.
 - Bone Dragon and Frost Wyrm rebuilt in 3D: real horned skull, ribcage, jointed wings with glowing membrane, sharper sprites.
 - Perf fix (found by the late-game check): the boss arena's edge tint was a full-screen gradient fill every frame — boss nights had crept from 4.4 to 10.5 ms per frame (52 ms at 4× slowed CPU). It's now pre-drawn once per theme into a small canvas and stretched over the view: 5.4 ms (≈24 ms at 4×), looks the same. Also the kingdom view's animation now pauses whenever the hub is hidden.
