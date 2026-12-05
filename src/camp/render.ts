@@ -3839,7 +3839,13 @@ export class CampRenderer {
     g.setTransform(HR, 0, 0, HR, 0, 0);
     g.globalCompositeOperation = "source-over";
     g.clearRect(0, 0, VIEW_W, VIEW_H);
-    g.fillStyle = `rgba(8,12,48,${0.7 * ease})`;
+    // Moonlit night rather than a flat wash: the darkness is a cool blue that thins toward the moon
+    // (top-left, the scene's light direction) and deepens toward the bottom corners.
+    const dk = g.createRadialGradient(VIEW_W * 0.22, VIEW_H * 0.12, VIEW_H * 0.05, VIEW_W * 0.4, VIEW_H * 0.35, VIEW_H * 0.95);
+    dk.addColorStop(0, `rgba(14,28,72,${(0.5 * ease).toFixed(3)})`);
+    dk.addColorStop(0.55, `rgba(10,18,56,${(0.68 * ease).toFixed(3)})`);
+    dk.addColorStop(1, `rgba(6,8,34,${(0.8 * ease).toFixed(3)})`);
+    g.fillStyle = dk;
     g.fillRect(0, 0, VIEW_W, VIEW_H);
     const lights = this.nightLights(c);
     const vis: { x: number; y: number; r: number; a: number }[] = [];
@@ -3871,6 +3877,16 @@ export class CampRenderer {
       if (e.def.kite) this.drawBlob(g, cut, x, y - 44, 30, 36, MOONLIT);
     }
     ctx.drawImage(L, 0, 0, VIEW_W, VIEW_H);
+    // Cold moonlight sheen from the top-left over the field (additive, very faint), so grass and
+    // props keep a silvery rim instead of sinking into murk.
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    const moon = ctx.createRadialGradient(VIEW_W * 0.15, -VIEW_H * 0.05, 0, VIEW_W * 0.15, -VIEW_H * 0.05, VIEW_H * 0.75);
+    moon.addColorStop(0, `rgba(120,150,210,${(0.13 * ease).toFixed(3)})`);
+    moon.addColorStop(1, "rgba(120,150,210,0)");
+    ctx.fillStyle = moon;
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    ctx.restore();
     // Wall torches stand on a short wooden pole with an iron cup, seen as a silhouette lit warm
     // from above by its own flame (so the flames below don't float in mid-air).
     ctx.save();
