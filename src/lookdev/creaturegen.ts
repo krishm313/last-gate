@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
 const q = new URLSearchParams(location.search);
 const which = q.get("c") ?? "hound";
@@ -367,7 +368,63 @@ function kite(): Creature {
   };
 }
 
-const C = ({ hound, chicken, falcon, kite } as Record<string, () => Creature>)[which]!();
+// ---------------------------------------------------------------- Artist-made models (CC0, art/models)
+/** A rigged, keyframe-animated glTF: scaled to `height` scene units, turned to face +x (then `yaw`
+ *  toward the camera), and each of our animations sampled from one of the model's own clips. */
+async function rigged(file: string, height: number, yaw: number, clips: Record<string, { clip: string; frames: number; from?: number; to?: number }>, cam: () => THREE.PerspectiveCamera): Promise<Creature> {
+  const gltf = await new GLTFLoader().loadAsync(`/art/models/${file}`);
+  const model = gltf.scene;
+  model.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    m.castShadow = true;
+    m.receiveShadow = true;
+    const mats = Array.isArray(m.material) ? m.material : [m.material];
+    for (const mat of mats) if ((mat as THREE.MeshStandardMaterial).isMeshStandardMaterial) { (mat as THREE.MeshStandardMaterial).roughness = Math.max(0.55, (mat as THREE.MeshStandardMaterial).roughness); (mat as THREE.MeshStandardMaterial).metalness = 0; }
+  });
+  // Measure in the rest pose: the long horizontal axis is the body; face it along +x.
+  const box = new THREE.Box3().setFromObject(model);
+  const size = box.getSize(new THREE.Vector3());
+  const k = height / size.y;
+  model.scale.setScalar(k);
+  const holder = new THREE.Group();
+  holder.add(model);
+  // Quaternius animals look down +z: a quarter turn puts the nose on +x.
+  holder.rotation.y = (size.z >= size.x ? Math.PI / 2 : 0) + yaw;
+  const b2 = new THREE.Box3().setFromObject(holder);
+  model.position.y -= b2.min.y / 1; // feet on the ground
+  root.add(holder);
+  const mixer = new THREE.AnimationMixer(model);
+  const actions = new Map(gltf.animations.map((c) => [c.name, mixer.clipAction(c)] as const));
+  const anims: Record<string, number> = {};
+  for (const [a, c] of Object.entries(clips)) anims[a] = c.frames;
+  return {
+    anims,
+    shadow: true,
+    camera: cam,
+    pose(anim, u) {
+      const c = clips[anim]!;
+      const act = actions.get(c.clip)!;
+      for (const x of actions.values()) x.stop();
+      act.reset();
+      act.play();
+      const dur = act.getClip().duration;
+      const t0 = (c.from ?? 0) * dur, t1 = (c.to ?? 1) * dur;
+      mixer.setTime(t0 + (t1 - t0) * u);
+    },
+  };
+}
+
+const MAKERS: Record<string, () => Creature | Promise<Creature>> = {
+  // The hound is the Quaternius Shiba Inu (artist-rigged, real gallop); "houndProc" keeps the hand-built one.
+  hound: () => rigged("ShibaInu.gltf", 1.15, -0.38, { run: { clip: "Gallop", frames: 12 }, idle: { clip: "Idle", frames: 12 }, sit: { clip: "Idle_2_HeadLow", frames: 12 } }, () => sideCam(6.2, 0.55)),
+  houndProc: hound,
+  chicken,
+  falcon,
+  kite,
+
+};
+const C = await MAKERS[which]!();
 const cam = C.camera();
 ground.visible = C.shadow;
 const strips: Record<string, string> = {};
