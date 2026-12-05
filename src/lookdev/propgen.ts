@@ -935,79 +935,187 @@ function bat(part: "body" | "wing"): void {
   }
 }
 
-/** Bone Dragon: skeletal body (skull, ribcage, spine, tail) seen from the front-above; one wing separately. */
+/** Bone Dragon: skeletal body (horned skull, spiked neck, glowing ribcage, bladed tail) seen from the
+ *  front-above; one jointed wing (arm, forearm, four finger bones, scalloped glowing membrane) separately. */
 function dragon(part: "body" | "wing"): void {
   ground.visible = false;
-  const bone = new THREE.MeshStandardMaterial({ color: 0xe6dcc4, roughness: 0.6 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x2a2030, roughness: 0.9 });
-  const glow = new THREE.MeshStandardMaterial({ color: 0x60ffd0, emissive: 0x20ffb0, emissiveIntensity: 1.8 });
-  if (part === "body") {
-    // Spine + tail curving back (away from camera = -z, which reads as up the screen).
-    for (let i = 0; i < 14; i++) {
-      const t = i / 13;
-      const v = mesh(new THREE.SphereGeometry(0.34 * (1 - t * 0.7), 12, 10), bone);
-      v.position.set(Math.sin(t * 3) * 0.6 * t, 2.2 - t * 0.5, -0.6 - t * 3.6);
-      root.add(v);
+  const bone = new THREE.MeshStandardMaterial({ color: 0xeee2c6, roughness: 0.55 });
+  const boneDk = new THREE.MeshStandardMaterial({ color: 0xb8a888, roughness: 0.7 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x1e1428, roughness: 0.9 });
+  const glow = new THREE.MeshStandardMaterial({ color: 0x70ffd8, emissive: 0x20ffb8, emissiveIntensity: 2.2 });
+  /** A bone between two points (tapered cylinder) with knuckle balls at both ends. */
+  const limb = (a: THREE.Vector3, b: THREE.Vector3, r0: number, r1: number, mat = bone, knobs = true): void => {
+    const d = b.clone().sub(a);
+    const c = mesh(new THREE.CylinderGeometry(r1, r0, d.length(), 10), mat);
+    c.position.copy(a).addScaledVector(d, 0.5);
+    c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+    root.add(c);
+    if (!knobs) {
+      const k = mesh(new THREE.SphereGeometry(r1, 10, 8), mat);
+      k.position.copy(b);
+      root.add(k);
+      return;
     }
-    // Ribcage with dark core glowing green inside.
-    const core = mesh(new THREE.SphereGeometry(0.75, 16, 12), dark);
-    core.position.set(0, 2.1, 0.2);
-    core.scale.set(1, 0.8, 1.3);
+    for (const [p, r] of [[a, r0], [b, r1]] as const) {
+      const k = mesh(new THREE.SphereGeometry(r * 1.35, 10, 8), mat);
+      k.position.copy(p);
+      root.add(k);
+    }
+  };
+  const v = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
+  if (part === "body") {
+    // Spine + tail curving back (away from camera = -z, up the screen), a spike on every vertebra.
+    for (let i = 0; i < 16; i++) {
+      const t = i / 15;
+      const p = v(Math.sin(t * 3.2) * 0.7 * t, 2.2 - t * 0.5, -0.5 - t * 4.0);
+      const r = 0.3 * (1 - t * 0.72);
+      const vb = mesh(new THREE.SphereGeometry(r, 12, 10), i % 2 ? bone : boneDk);
+      vb.position.copy(p);
+      vb.scale.set(1.15, 0.85, 1);
+      root.add(vb);
+      const sp = mesh(new THREE.ConeGeometry(r * 0.45, r * 1.6, 6), bone);
+      sp.position.set(p.x, p.y + r * 1.1, p.z);
+      sp.rotation.x = -0.5;
+      root.add(sp);
+    }
+    // Tail blade.
+    const blade = mesh(new THREE.ConeGeometry(0.22, 0.9, 4), boneDk);
+    blade.position.set(Math.sin(3.2) * 0.7, 1.7, -4.9);
+    blade.rotation.set(-Math.PI / 2, 0, 0);
+    blade.scale.set(1.6, 1, 0.35);
+    root.add(blade);
+    // Ribcage around a dark core with a glowing heart.
+    const core = mesh(new THREE.SphereGeometry(0.72, 18, 14), dark);
+    core.position.set(0, 2.05, 0.15);
+    core.scale.set(1, 0.75, 1.35);
     root.add(core);
-    const heart = mesh(new THREE.SphereGeometry(0.3, 12, 10), glow);
-    heart.position.set(0, 2.15, 0.35);
+    const heart = mesh(new THREE.SphereGeometry(0.32, 14, 12), glow);
+    heart.position.set(0, 2.2, 0.3);
     root.add(heart);
-    for (let k = 0; k < 5; k++) {
-      const rib = mesh(new THREE.TorusGeometry(0.85 - k * 0.06, 0.07, 6, 18, Math.PI * 1.25), bone);
-      rib.position.set(0, 2.1, 0.9 - k * 0.38);
-      rib.rotation.set(Math.PI / 2, 0, Math.PI * 1.375);
+    for (let k = 0; k < 6; k++) {
+      // Each rib arches over the top of the body (an arc in the x-y plane, centred on +y).
+      const rib = mesh(new THREE.TorusGeometry(0.82 - Math.abs(k - 2) * 0.06, 0.07, 8, 22, Math.PI * 1.25), k % 2 ? boneDk : bone);
+      rib.position.set(0, 2.0, 0.95 - k * 0.32);
+      rib.rotation.set(-0.25, 0, Math.PI / 2 - Math.PI * 0.625);
       root.add(rib);
     }
-    // Neck + horned skull pointing at the camera.
-    for (let i = 0; i < 4; i++) {
-      const n = mesh(new THREE.SphereGeometry(0.26, 10, 8), bone);
-      n.position.set(0, 2.35 + i * 0.12, 1.2 + i * 0.38);
-      root.add(n);
+    // Shoulder blades where the wings join.
+    for (const s of [-1, 1]) {
+      const sh = mesh(lumpy(new THREE.SphereGeometry(0.42, 12, 10), 0.04, 3), boneDk);
+      sh.position.set(s * 0.55, 2.3, 0.2);
+      sh.scale.set(0.75, 0.35, 1);
+      root.add(sh);
     }
-    const skull = mesh(lumpy(new THREE.BoxGeometry(0.9, 0.6, 1.3, 3, 3, 3), 0.06, 3), bone);
-    skull.position.set(0, 2.85, 2.9);
-    root.add(skull);
-    const jaw = mesh(new THREE.BoxGeometry(0.7, 0.18, 1.0), bone);
-    jaw.position.set(0, 2.45, 3.0);
-    jaw.rotation.x = 0.25;
+    // Neck: vertebrae rising to the skull, each with a small spike.
+    for (let i = 0; i < 6; i++) {
+      const p = v(0, 2.3 + i * 0.1, 1.1 + i * 0.34);
+      const n = mesh(new THREE.SphereGeometry(0.24 - i * 0.012, 12, 10), i % 2 ? boneDk : bone);
+      n.position.copy(p);
+      root.add(n);
+      const sp = mesh(new THREE.ConeGeometry(0.08, 0.32, 6), bone);
+      sp.position.set(0, p.y + 0.26, p.z);
+      sp.rotation.x = -0.6;
+      root.add(sp);
+    }
+    // Skull: rounded cranium, long tapered snout, brow ridges, glowing eyes in dark sockets, fangs
+    // (built at full size, then shrunk and pushed forward so the ribcage shows behind it).
+    const n0 = root.children.length;
+    const cran = mesh(lumpy(new THREE.SphereGeometry(0.55, 20, 16), 0.04, 3), bone);
+    cran.position.set(0, 3.0, 2.85);
+    cran.scale.set(1, 0.8, 1.05);
+    root.add(cran);
+    const snout = mesh(lumpy(new THREE.CylinderGeometry(0.14, 0.42, 1.25, 12, 4), 0.03, 3), bone);
+    snout.position.set(0, 2.88, 3.65);
+    snout.rotation.x = Math.PI / 2 + 0.12;
+    snout.scale.set(1.05, 1, 0.7);
+    root.add(snout);
+    const nose = mesh(new THREE.SphereGeometry(0.17, 12, 10), bone);
+    nose.position.set(0, 2.81, 4.26);
+    nose.scale.set(1.1, 0.7, 1);
+    root.add(nose);
+    for (const s of [-1, 1]) {
+      const nos = mesh(new THREE.SphereGeometry(0.05, 8, 6), dark);
+      nos.position.set(s * 0.08, 2.9, 4.3);
+      root.add(nos);
+    }
+    const jaw = mesh(new THREE.CylinderGeometry(0.15, 0.32, 1.15, 10), boneDk);
+    jaw.position.set(0, 2.55, 3.55);
+    jaw.rotation.x = Math.PI / 2 + 0.38;
+    jaw.scale.set(1, 1, 0.45);
     root.add(jaw);
     for (const s of [-1, 1]) {
-      const eye = mesh(new THREE.SphereGeometry(0.12, 10, 8), glow);
-      eye.position.set(s * 0.26, 3.0, 3.45);
+      const sock = mesh(new THREE.SphereGeometry(0.17, 12, 10), dark);
+      sock.position.set(s * 0.27, 3.1, 3.25);
+      root.add(sock);
+      const eye = mesh(new THREE.SphereGeometry(0.1, 10, 8), glow);
+      eye.position.set(s * 0.27, 3.1, 3.33);
       root.add(eye);
-      const horn = mesh(new THREE.ConeGeometry(0.12, 0.9, 8), bone);
-      horn.position.set(s * 0.35, 3.35, 2.5);
-      horn.rotation.set(-0.9, 0, -s * 0.4);
-      root.add(horn);
+      const brow = mesh(new THREE.ConeGeometry(0.1, 0.5, 6), bone);
+      brow.position.set(s * 0.3, 3.3, 3.15);
+      brow.rotation.set(-1.2, 0, s * 0.9);
+      root.add(brow);
+      // Horns sweeping back and out.
+      let p = v(s * 0.35, 3.3, 2.6);
+      for (let i = 0; i < 5; i++) {
+        const q = p.clone().add(v(s * (0.16 - i * 0.03), 0.1 - i * 0.05, -0.3));
+        limb(p, q, 0.13 - i * 0.024, 0.106 - i * 0.024, bone, false);
+        p = q;
+      }
+      for (let i = 0; i < 4; i++) {
+        const f = mesh(new THREE.ConeGeometry(0.04, 0.2, 5), bone);
+        f.position.set(s * (0.1 + i * 0.07), 2.68, 3.85 - i * 0.18);
+        f.rotation.x = Math.PI;
+        root.add(f);
+      }
     }
+    const head = new THREE.Group(), hp = v(0, 3.0, 2.85);
+    for (const o of root.children.slice(n0)) {
+      o.position.sub(hp);
+      head.add(o);
+    }
+    head.scale.setScalar(0.78);
+    head.position.copy(hp).add(v(0, -0.15, 0.25));
+    root.add(head);
     return;
   }
-  // Bony wing: arm bones radiating from the root with torn dark membrane between.
-  const tips: [number, number][] = [[3.6, 1.6], [4.2, 0.2], [3.4, -1.2], [2.0, -1.6]];
+  // Wing (right side; the game mirrors it): upper arm → elbow → forearm → wrist, four fingers fanning
+  // out to the tips, a scalloped membrane strung between them (faintly lit so it reads at night).
+  const Y = 2.3;
+  const rootP = v(0, Y, 0), elbow = v(1.3, Y + 0.75, 0.05), wrist = v(2.5, Y + 1.35, 0.08);
+  const tips: [number, number][] = [[4.7, 1.0], [4.5, -0.45], [3.7, -1.65], [2.3, -2.0]];
   const sh = new THREE.Shape();
-  sh.moveTo(0, 0.2);
-  for (const [x, y] of tips) sh.lineTo(x, y);
-  sh.quadraticCurveTo(1.0, -1.0, 0, -0.3);
-  sh.lineTo(0, 0.2);
-  const mem = mesh(new THREE.ShapeGeometry(sh, 12), new THREE.MeshStandardMaterial({ color: 0x3e3448, roughness: 0.85, side: THREE.DoubleSide, transparent: true, opacity: 0.92 }));
-  mem.position.set(0, 2.3, 0);
+  sh.moveTo(0, 0.15);
+  sh.lineTo(elbow.x, elbow.y - Y + 0.05);
+  sh.lineTo(wrist.x, wrist.y - Y + 0.05);
+  sh.lineTo(tips[0]![0], tips[0]![1]);
+  for (let i = 1; i < tips.length; i++) {
+    const [ax, ay] = tips[i - 1]!, [bx, by] = tips[i]!;
+    // Scallop: the membrane sags in toward the wrist between fingers.
+    const mx = (ax + bx) / 2, my = (ay + by) / 2;
+    sh.quadraticCurveTo(mx + (wrist.x - mx) * 0.35, my + (wrist.y - Y - my) * 0.35, bx, by);
+  }
+  sh.quadraticCurveTo(1.0, -1.2, 0, -0.35);
+  sh.lineTo(0, 0.15);
+  const mem = mesh(new THREE.ShapeGeometry(sh, 16), new THREE.MeshStandardMaterial({ color: 0x5a3c7a, emissive: 0x2a1048, emissiveIntensity: 0.9, roughness: 0.8, side: THREE.DoubleSide, transparent: true, opacity: 0.88 }));
+  mem.position.set(0, Y, 0);
   root.add(mem);
+  limb(rootP, elbow, 0.13, 0.11);
+  limb(elbow, wrist, 0.11, 0.09);
   for (const [x, y] of tips) {
-    const len = Math.hypot(x, y - 0.1);
-    const b = mesh(new THREE.CylinderGeometry(0.06, 0.1, len, 6), bone);
-    b.position.set(x / 2, 2.3 + (y + 0.1) / 2, 0.03);
-    b.rotation.z = -Math.atan2(x, y - 0.1);
-    root.add(b);
-    const claw = mesh(new THREE.ConeGeometry(0.08, 0.3, 6), bone);
-    claw.position.set(x, 2.3 + y, 0.03);
-    claw.rotation.z = -Math.atan2(x, y - 0.1);
+    const tip = v(x, Y + y, 0.04);
+    const mid = wrist.clone().lerp(tip, 0.5).add(v(0, 0.08, 0));
+    limb(wrist, mid, 0.075, 0.06);
+    limb(mid, tip, 0.06, 0.035);
+    const claw = mesh(new THREE.ConeGeometry(0.06, 0.28, 6), boneDk);
+    claw.position.copy(tip);
+    claw.quaternion.setFromUnitVectors(v(0, 1, 0), tip.clone().sub(mid).normalize());
     root.add(claw);
   }
+  // Thumb claw at the wrist.
+  const th = mesh(new THREE.ConeGeometry(0.08, 0.4, 6), boneDk);
+  th.position.set(wrist.x + 0.05, wrist.y + 0.25, 0.1);
+  th.rotation.z = -0.4;
+  root.add(th);
 }
 
 // ---- Chapter decorations. ----
@@ -2299,4 +2407,7 @@ const foot = new THREE.Vector3(0, 0, 0).project(cam);
 // Pixels per scene unit along x at the base (lets the game scale wall pieces to exactly 60 world units).
 const u0 = new THREE.Vector3(-3, 0, 0).project(cam), u1 = new THREE.Vector3(3, 0, 0).project(cam);
 (window as unknown as { __unit: number }).__unit = (((u1.x - u0.x) / 2) * SIZE) / 6;
+// The wing root (0, 2.3, 0) on the canvas: the flyers' wing pivot (bat / dragon).
+const piv = new THREE.Vector3(0, 2.3, 0).project(cam);
+(window as unknown as { __pivot: { x: number; y: number } }).__pivot = { x: ((piv.x + 1) / 2) * SIZE, y: ((1 - piv.y) / 2) * SIZE };
 (window as unknown as { __done: boolean }).__done = true;
