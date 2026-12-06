@@ -119,6 +119,13 @@ const spriteTurns = new Map<string, { flip: boolean; at: number; from: boolean; 
  * isn't loaded yet so the caller can fall back to the procedural unit.
  */
 /** Robed figures: the hem sways as one piece instead of two scissoring legs; the wraith floats. */
+/** Casters holding a painted flame / wisp: [x, y] of it as a fraction of the image, and its glow
+ *  colour. drawSprite lays a live, flickering glow over the painted flame so it doesn't sit frozen. */
+const HAND_FLAME: Partial<Record<SpriteName, [number, number, string]>> = {
+  elite_mage: [0.784, 0.225, "255,150,50"],
+  wraith: [0.842, 0.2, "170,210,255"],
+  stalker: [0.84, 0.2, "190,120,255"],
+};
 const ROBED: Partial<Record<SpriteName, boolean>> = { mage: true, elite_mage: true, wraith: true, stalker: true, alchemist: true, mage_vet: true, alchemist_vet: true };
 /** Fraction of the sprite's height (from the feet) that is legs / robe hem. */
 const LEGS = 0.3;
@@ -181,6 +188,22 @@ export function drawSprite(ctx: CanvasRenderingContext2D, name: SpriteName, x: n
   ctx.rotate(sway + p.lunge * 0.12 * (flip ? -1 : 1));
   ctx.scale((flip ? -1 : 1) * sx * xs, sy);
   blit(img);
+  const hf = HAND_FLAME[name];
+  if (hf) {
+    // Flicker from incommensurate sines (no visible beat); additive, so it brightens the paint.
+    const T = p.time, ph = p.seed * 3.1;
+    const fl = 0.8 + Math.sin(T * 11.3 + ph) * 0.1 + Math.sin(T * 17.9 + ph * 1.7) * 0.07 + Math.sin(T * 5.1 + ph) * 0.05;
+    const fx = -w / 2 + hf[0] * w, fy = -height + hf[1] * height, R = height * 0.16 * fl;
+    const gr = ctx.createRadialGradient(fx, fy, 0, fx, fy, R);
+    gr.addColorStop(0, `rgba(${hf[2]},${(0.55 * fl).toFixed(3)})`);
+    gr.addColorStop(0.35, `rgba(${hf[2]},${(0.22 * fl).toFixed(3)})`);
+    gr.addColorStop(1, `rgba(${hf[2]},0)`);
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.fillStyle = gr;
+    ctx.fillRect(fx - R, fy - R, R * 2, R * 2);
+    ctx.restore();
+  }
   if (p.flash > 0) {
     ctx.globalAlpha *= Math.min(1, p.flash) * 0.85;
     blit(flashOf(e));
