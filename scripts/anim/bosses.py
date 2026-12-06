@@ -30,10 +30,16 @@ LOOKS = {
     "jadegeneral":    (0x0a1c14, 0x3e7a5a, 0xe8e0b8, 0x30a070, 0.3, False),
     "crimsongeneral": (0x2a0808, 0xa03a30, 0xffd8b0, 0xe8b030, 0.1, False),
 }
+# Other sheets this tool maps: output name → (source sheet, look). The Knight / Shield elites get
+# real walk / attack / death frames from the horned footman's sheet, in steel and red.
+EXTRA = {
+    "knight_anim": ("horde_horned", (0x101218, 0x6c7280, 0xf0f2f8, 0xc01c1c, 0.45, False)),
+}
 
 def build(bid):
-    sh, md, hi, cl, keep, cglow = LOOKS[bid]
-    im = np.asarray(Image.open(A + "boss_anim.webp").convert("RGBA"), np.float32) / 255
+    src, look, out_name = ("boss_anim", LOOKS[bid], f"boss_{bid}") if bid in LOOKS else (EXTRA[bid][0], EXTRA[bid][1], bid)
+    sh, md, hi, cl, keep, cglow = look
+    im = np.asarray(Image.open(A + src + ".webp").convert("RGBA"), np.float32) / 255
     rgb, a = im[..., :3], im[..., 3]
     mx, mn = rgb.max(-1), rgb.min(-1)
     sat = (mx - mn) / np.maximum(mx, 1e-4)
@@ -63,8 +69,8 @@ def build(bid):
     yy = (np.arange(im.shape[0]) % CELL_H)[:, None] * np.ones((1, im.shape[1]))
     patch = ((yy > CELL_H * 0.86) & (l > 0.55) & (sat < 0.25))[..., None]
     out = np.where(patch | ~solid[..., None], rgb, new)
-    Image.fromarray((np.dstack([np.clip(out, 0, 1), a]) * 255).astype(np.uint8), "RGBA").save(A + f"boss_{bid}.webp", quality=82, method=6)
-    print("boss_" + bid)
+    Image.fromarray((np.dstack([np.clip(out, 0, 1), a]) * 255).astype(np.uint8), "RGBA").save(A + out_name + ".webp", quality=82, method=6)
+    print(out_name)
 
 if __name__ == "__main__":
-    for bid in sys.argv[1:] or LOOKS: build(bid)
+    for bid in sys.argv[1:] or [*LOOKS, *EXTRA]: build(bid)

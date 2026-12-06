@@ -4940,8 +4940,8 @@ export class CampRenderer {
         const vary = e.def.boss ? 1 : 0.9 + ((e.id * 7919) % 100) / 500;
         drawn = drawAnim(ctx, an.name, anim, frame, e.x, e.y + r * 0.95 - kick * 3.5, r * an.h * vary, { flip: eflip, flash: flash ? 0.6 : 0, squash: ring * 0.9, key: `e${e.id}` });
         if (drawn && id === "sapper") this.drawSapperBomb(ctx, e.x, e.y, r, eflip, e.id, frame, anim === "walk");
-        // Shield Wall: a tall tower shield carried in front, braced forward on each blow.
-        if (drawn && id === "phalanx") buildingSprite(ctx, "towershield", e.x + (eflip ? -3 : 3), e.y + r * 0.95 + 4 + (e.attacking ? lunge * 3 : 0) - kick * 3, 2.1);
+        // Shield Wall / Shieldbearer: a tall tower shield carried in front, braced forward on each blow.
+        if (drawn && (id === "phalanx" || id === "shield")) buildingSprite(ctx, "towershield", e.x + (eflip ? -3 : 3), e.y + r * 0.95 + 4 + (e.attacking ? lunge * 3 : 0) - kick * 3, 2.1);
       }
       const sp = ENEMY_SPRITES[id];
       if (!drawn && id === "stalker" && sp) {

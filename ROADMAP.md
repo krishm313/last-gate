@@ -295,6 +295,7 @@ Big features land in safe slices (sim + test first, then visuals), each slice sh
   below ch6 (its night-5 Golem mid-boss is a wall at low upgrades) — inside noise at 10 runs; watch.
 
 ## Shipped (newest first)
+- Knights and Shieldbearers now walk, swing and fall with real animation frames (steel-armoured), instead of sliding as stiff cut-outs.
 - Every boss looks like itself: stone Golem, bronze Colossus, smouldering Magma, sea-green Drowned, pale Blood Lord, storm-blue Thunder Giant, jade and crimson Generals, mossy Troll, iron Warlord (they all shared the ogre's look before).
 - Moonlit nights: light falls from the moon top-left, deeper shadow at the edges, less murk.
 - Bone Dragon and Frost Wyrm rebuilt in 3D: real horned skull, ribcage, jointed wings with glowing membrane, sharper sprites.

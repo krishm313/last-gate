@@ -199,7 +199,7 @@ export type AnimChar =
   // Palette variants of the horde sheets (scripts/anim/recolor.py): same frames, variant colours.
   | "goblin_anim" | "sapper_anim" | "goblin_mob_anim" | "goblin_thief_anim" | "boss_anim" | "hollowking_anim" | "king_vet" | "king_back_vet"
   // Per-boss looks: the boss sheet gradient-mapped to each boss's colours (scripts/anim/bosses.py).
-  | "boss_troll" | "boss_warlord" | "boss_golem" | "boss_colossus" | "boss_magma" | "boss_drowned" | "boss_bloodlord" | "boss_thundergiant" | "boss_jadegeneral" | "boss_crimsongeneral";
+  | "knight_anim" | "boss_troll" | "boss_warlord" | "boss_golem" | "boss_colossus" | "boss_magma" | "boss_drowned" | "boss_bloodlord" | "boss_thundergiant" | "boss_jadegeneral" | "boss_crimsongeneral";
 export type AnimName = "idle" | "walk" | "attack" | "hit" | "death";
 
 const ROWS: Record<AnimName, { row: number; frames: number }> = {
@@ -227,6 +227,8 @@ const ATLAS: Record<AnimChar, { w: number; h: number; foot: number }> = {
   boss_anim: { w: 219, h: 200, foot: 194 },
   // The Hollow King: the boss sheet recoloured pale and violet (deathly skin, violet armour).
   hollowking_anim: { w: 219, h: 200, foot: 194 },
+  // The Knight / Shield elites: the horned footman's sheet in steel and red (scripts/anim/bosses.py).
+  knight_anim: { w: 217, h: 200, foot: 194 },
   boss_troll: { w: 219, h: 200, foot: 194 },
   boss_warlord: { w: 219, h: 200, foot: 194 },
   boss_golem: { w: 219, h: 200, foot: 194 },
@@ -602,6 +604,8 @@ export const ENEMY_ANIMS: Record<string, { name: AnimChar; h: number }> = {
   sapper: { name: "sapper_anim", h: 4.0 },
   tunneler: { name: "sapper_anim", h: 4.0 },
   phalanx: { name: "horde_horned", h: 4.1 },
+  knight: { name: "knight_anim", h: 3.95 },
+  shield: { name: "knight_anim", h: 3.8 },
   climber: { name: "goblin_anim", h: 4.35 },
   mob: { name: "goblin_mob_anim", h: 3.5 },
   thief: { name: "goblin_thief_anim", h: 4.45 },
