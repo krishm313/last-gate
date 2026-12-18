@@ -1049,6 +1049,16 @@ export class CampRenderer {
           fx.rings.push({ x: ev.x, y: ev.y - 8, r: 22, color: "#e8f4ff", life: 0.2, max: 0.2, width: 3 });
           if (fx.trauma < 0.2) fx.shake(0.08);
           break;
+        case "relic":
+          fx.burst(ev.x, ev.y - 20, "#c8a0ff", 20, 160, { max: 0.9, size: 2.6, gravity: -50, shape: "spark" });
+          fx.rings.push({ x: ev.x, y: ev.y - 10, r: 54, color: "#c8a0ff", life: 0.6, max: 0.6, width: 4 });
+          break;
+        case "phoenix":
+          fx.burst(ev.x, ev.y - 10, "#ffb040", 34, 240, { max: 1, size: 3.2, gravity: -90, shape: "spark" });
+          fx.burst(ev.x, ev.y - 10, "#ff6a20", 18, 140, { max: 0.8, size: 4, gravity: -60 });
+          fx.rings.push({ x: ev.x, y: ev.y, r: 80, color: "#ffb040", life: 0.6, max: 0.6, width: 6 });
+          fx.shake(0.3);
+          break;
         case "mission":
           if (ev.action === "done") {
             fx.burst(ev.x, ev.y - 10, "#ffe066", 26, 220, { max: 0.8, size: 3, gravity: -40, shape: "spark" });

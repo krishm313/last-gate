@@ -6,6 +6,7 @@ import { ENEMIES, type EnemyDef, type EnemyId } from "../core/enemies";
 import { chance, createRng, range, type Rng } from "../core/rng";
 import { enemyHp, planWave, type ChapterDef, type Spawn } from "../core/waves";
 import type { AbilityId } from "../core/heroes";
+import { nextRelic, type RelicId } from "./relics";
 import { merchantPool, BLESSING_BY_ID, baseMods, rollBlessings, type Blessing, type CampMods } from "./blessings";
 import {
   FOREST_Y, GATE_SEGMENTS, HALL, HERO_SPAWN, INCOME_PILE, MAP_H, MAP_W, SEGMENTS, SPAWN_Y, STEP,
@@ -283,13 +284,13 @@ export interface Mission {
   follow: boolean;
 }
 /** Tonight's mission (or none), hashed from (seed, wave) like night events. */
-export function rollMission(seed: number, wave: number, ok: boolean): MissionKind | null {
+export function rollMission(seed: number, wave: number, ok: boolean, always = false): MissionKind | null {
   if (!ok || wave < MISSION.fromWave) return null;
   let h = (seed * 2654435761 + wave * 2246822519 + 0x5bd1e995) | 0;
   h = Math.imul(h ^ (h >>> 15), 2246822519);
   const u = ((h ^ (h >>> 13)) >>> 0) / 4294967296;
-  if (u >= MISSION.chance) return null;
-  const k = u / MISSION.chance;
+  if (u >= MISSION.chance && !always) return null;
+  const k = always ? (u * 7.31) % 1 : u / MISSION.chance;
   return k < 0.36 ? "hunt" : k < 0.68 ? "shrine" : "rescue";
 }
 /** A hashed spot out in the field beyond the wall (mission props never draw on the run's RNG). */
@@ -573,6 +574,9 @@ export type CampEvent =
   | { type: "dashHit"; x: number; y: number }
   /** Night Missions: announced / done / failed. */
   | { type: "mission"; kind: MissionKind; action: "start" | "done" | "failed"; x: number; y: number; gold?: number }
+  /** A relic turned up (a completed mission's reward); the Phoenix Feather burned to revive the King. */
+  | { type: "relic"; id: RelicId; x: number; y: number }
+  | { type: "phoenix"; x: number; y: number }
   /** Starfall Night: a star landed / the King grabbed one. */
   | { type: "starLand"; x: number; y: number }
   | { type: "starGrab"; x: number; y: number; gold: number }
@@ -660,6 +664,10 @@ export interface Camp {
   mission: Mission | null;
   /** Night Missions completed this run. */
   missionsDone: number;
+  /** Relics found this run (one per completed mission). */
+  relics: RelicId[];
+  /** Phoenix Feather already spent this run. */
+  phoenixUsed: boolean;
   /** Treasure Night: whether the mid-night goblin has run yet. */
   eventThief: boolean;
   /** Starfall Night: stars lying in the field (t = seconds since it landed; < 0 while still falling). */
@@ -1112,6 +1120,8 @@ export function createCamp(seed: number, chapter: ChapterDef = CHAPTERS[0]!, set
     nightEvent: null,
     mission: null,
     missionsDone: 0,
+    relics: [],
+    phoenixUsed: false,
     eventThief: false,
     stars: [],
     starIn: 0,
@@ -1255,7 +1265,7 @@ function updateHero(c: Camp, input: CampInput): void {
     h.dashVy = Math.sin(a) * v;
     h.dashT = DASH.time;
     h.dashHit = [];
-    h.dashCd = DASH.cd;
+    h.dashCd = DASH.cd * (c.relics.includes("quicksilver") ? 0.6 : 1);
     c.events.push({ type: "dash", x: h.x, y: h.y, tx: h.x + Math.cos(a) * DASH.dist, ty: h.y + Math.sin(a) * DASH.dist });
   }
   if (h.dashT > 0) {
@@ -1274,6 +1284,17 @@ function updateHero(c: Camp, input: CampInput): void {
       if ((e.x - h.x) ** 2 + (e.y - h.y) ** 2 > r * r) continue;
       h.dashHit.push(e.id);
       damageEnemy(c, e, dmg, "hero");
+      if (c.relics.includes("bloodfang")) h.hp = Math.min(h.maxHp, h.hp + h.maxHp * 0.06);
+      if (c.relics.includes("stormboots")) {
+        // Lightning forks from the struck foe into up to 3 more nearby.
+        const pts: Vec[] = [{ x: e.x, y: e.y - 10 }];
+        const near = c.enemies.filter((o) => o !== e && o.hp > 0 && (o.x - e.x) ** 2 + (o.y - e.y) ** 2 < 110 * 110).slice(0, 3);
+        for (const o of near) {
+          damageEnemy(c, o, dmg * 0.6, "hero");
+          pts.push({ x: o.x, y: o.y - 10 });
+        }
+        if (near.length) c.events.push({ type: "mageZap", points: pts });
+      }
       if (!e.def.boss && !e.def.flying) {
         // Knocked aside, away from the line of the lunge.
         const sp = Math.hypot(h.dashVx, h.dashVy) || 1;
@@ -2134,7 +2155,7 @@ const SRC: Record<string, string> = { tower: "towers", hero: "hero", catapult: "
 function damageEnemy(c: Camp, e: Enemy, base: number, owner: string, crit = false, src?: string): void {
   const red = reduction(e);
   if (red >= 1) return;
-  const dmg = base * (e.marked && owner !== "hero" ? MISSION.ward : 1) * (1 - red) * (e.slowTime > 0 ? c.mods.slowedBonus : 1) * (e.snared && e.snared > 0 ? SNARE.vuln : 1) * (e.corroded && e.corroded > 0 ? ACID.vuln : 1) * (e.def.boss ? c.mods.bossDamage : 1);
+  const dmg = base * (e.marked && owner !== "hero" ? MISSION.ward : 1) * (owner === "hero" && (e.elite || e.def.boss) && c.relics.includes("huntersmark") ? 1.3 : 1) * (1 - red) * (e.slowTime > 0 ? c.mods.slowedBonus : 1) * (e.snared && e.snared > 0 ? SNARE.vuln : 1) * (e.corroded && e.corroded > 0 ? ACID.vuln : 1) * (e.def.boss ? c.mods.bossDamage : 1);
   if (e.shield && e.shield > 0) {
     // The Shielded elite's barrier soaks damage first.
     e.shield -= dmg;
@@ -2215,6 +2236,14 @@ function damageHero(c: Camp, raw: number): void {
   h.hp -= raw;
   h.sinceHit = 0;
   c.events.push({ type: "heroHit", x: h.x, y: h.y, damage: Math.round(raw) });
+  if (h.hp <= 0 && c.relics.includes("phoenix") && !c.phoenixUsed) {
+    // The Phoenix Feather burns: he rises at once, whole.
+    c.phoenixUsed = true;
+    h.hp = h.maxHp;
+    h.dashT = 0;
+    c.events.push({ type: "phoenix", x: h.x, y: h.y });
+    return;
+  }
   if (h.hp <= 0) {
     h.dead = true;
     h.respawn = CAMP.heroRespawn;
@@ -2854,7 +2883,7 @@ function updateMission(c: Camp): void {
     }
   } else if (m.kind === "shrine") {
     // The ring lies on the ground (drawn half as deep as it is wide): the King counts as inside it by that ellipse.
-    if (!h.dead && ((h.x - m.x) / MISSION.shrineR) ** 2 + ((h.y - m.y) / (MISSION.shrineR * 0.5)) ** 2 < 1) m.progress += STEP;
+    if (!h.dead && ((h.x - m.x) / MISSION.shrineR) ** 2 + ((h.y - m.y) / (MISSION.shrineR * 0.5)) ** 2 < 1) m.progress += STEP * (c.relics.includes("lantern") ? 2 : 1);
     if (m.progress >= MISSION.shrineNeed) endMission(c, true);
   } else {
     if (!m.follow) {
@@ -2877,6 +2906,20 @@ function updateMission(c: Camp): void {
   }
 }
 
+/** A relic joins the run: stat relics apply at once, the rest are checked where they act. */
+export function grantRelic(c: Camp, id: RelicId, x = c.hero.x, y = c.hero.y): void {
+  if (c.relics.includes(id)) return;
+  c.relics.push(id);
+  if (id === "twinstring") c.mods.heroMultishot += 1;
+  if (id === "echocrown") c.abilityCooldown *= 0.65;
+  if (id === "ironheart") {
+    c.mods.heroHp *= 1.4;
+    c.hero.hp *= 1.4;
+  }
+  if (id === "windwalkers") c.mods.heroSpeed *= 1.15;
+  c.events.push({ type: "relic", id, x, y });
+}
+
 function endMission(c: Camp, ok: boolean): void {
   const m = c.mission!;
   m.state = ok ? "done" : "failed";
@@ -2884,13 +2927,16 @@ function endMission(c: Camp, ok: boolean): void {
     c.events.push({ type: "mission", kind: m.kind, action: "failed", x: m.x, y: m.y });
     return;
   }
-  const gold = MISSION.gold(c.wave);
+  const gold = MISSION.gold(c.wave) * (c.relics.includes("midas") ? 2 : 1);
   dropCoins(c, m.x, m.y, gold);
+  if (c.relics.includes("dawnbanner")) c.hallHp = Math.min(c.hallMaxHp, c.hallHp + c.hallMaxHp * 0.08);
   c.goldEarned += gold;
   c.abilityCharge = 1;
   c.missionsDone += 1;
   c.events.push({ type: "mission", kind: m.kind, action: "done", x: m.x, y: m.y, gold });
   c.events.push({ type: "abilityReady" });
+  const r = nextRelic(c.seed, c.wave, c.relics);
+  if (r) grantRelic(c, r, m.x, m.y);
 }
 
 /** Starfall Night: stars streak down into the field (half of them beyond the wall); the King grabs them. */
@@ -3303,7 +3349,7 @@ function startWave(c: Camp): void {
     c.events.push({ type: "sellsword", x: VISITOR.spot.x, y: VISITOR.spot.y });
   }
   c.eventThief = false;
-  const mk = rollMission(c.seed, c.wave, !c.reverse && !c.classicBlessings && c.chapter.id !== 98 && !plan.boss && !plan.breather && !finalNight);
+  const mk = rollMission(c.seed, c.wave, !c.reverse && !c.classicBlessings && c.chapter.id !== 98 && !plan.boss && !plan.breather && !finalNight, c.relics.includes("lantern"));
   if (mk) {
     const at = missionSpot(c.seed, c.wave);
     c.mission = { kind: mk, state: "active", x: at.x, y: at.y, progress: 0, foe: 0, follow: false };

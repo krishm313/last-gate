@@ -29,6 +29,7 @@ import { claimGift } from "../core/gift";
 import { claimDailySiege, dailySiegeFor } from "../core/dailySiege";
 import type { HeroId } from "../core/heroes";
 import { deploy, REVERSE, SIEGES, siegeSetup, siegeStars, WAR_CARDS, type CampSetup, type SiegeDef } from "./sim";
+import { CODEX, RELICS, RELIC_BY_ID } from "./relics";
 import { PRE_MASTERY, campLayout, chooseBlessing, chooseBuilding, chooseTowerSpec, WEATHER_INFO, NIGHT_EVENT_INFO, MISSION_INFO, createCamp, drainEvents, plotCost, plotLogCost, rerollBlessings, spawnEnemy, spawnThief, step, type Camp, type CampEvent, type Vec } from "./sim";
 import { CampRenderer } from "./render";
 import { BLESSING_BY_ID } from "./blessings";
@@ -1627,6 +1628,26 @@ function frame(now: number) {
       if (ev.type === "vengeance") hud.banner(`${ev.name}: VENGEANCE!`, `${ev.fallen} has fallen!`, "red");
       if (ev.type === "kill" && ev.enemy.id === "thief") hud.banner("Goblin caught!", `🪙 +${ev.gold} coins`);
       if (ev.type === "thief") hud.banner("Treasure goblin!", "Catch it before it escapes!");
+      // Relics: the find is a moment; a first-ever find also fills the Codex (gold now, a big bonus for the set).
+      if (ev.type === "relic") {
+        const r = RELIC_BY_ID[ev.id];
+        const codex = (save.relics ??= []);
+        const fresh = !codex.includes(ev.id) && !c.reverse && !dailyRun;
+        window.setTimeout(() => hud.banner(`${r.icon} ${r.name}`, r.desc), 1400);
+        if (fresh) {
+          codex.push(ev.id);
+          let gold = CODEX.perFind;
+          if (codex.length === RELICS.length) gold += CODEX.complete;
+          save.gold += gold;
+          writeSave(save);
+          window.setTimeout(() => hud.toast(codex.length === RELICS.length ? `📜 Relic Codex complete! +${gold} gold` : `📜 New in the Relic Codex (${codex.length}/${RELICS.length}) · +${gold} gold`), 3200);
+        }
+        sfx.unlockChime();
+      }
+      if (ev.type === "phoenix") {
+        hud.banner("🪶 Phoenix Feather!", "You rise from the ashes");
+        renderer.celebrate();
+      }
       // Night Missions: announced just after the night's banner; success is a moment, failure a quiet note.
       if (ev.type === "mission") {
         const mi = MISSION_INFO[ev.kind];

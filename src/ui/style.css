@@ -1569,3 +1569,10 @@ body.hero-dead canvas { filter: saturate(0.25) brightness(0.8); }
 .dash-btn.ready .dash-fill { background: transparent; }
 .dash-btn.ready .dash-label { color: #0e2440; text-shadow: 0 1px 0 #fff; }
 .dash-btn:active { transform: scale(0.9); filter: brightness(1.2); }
+
+/* This run's relics: small icon chips stacked down the right edge, under the HUD. */
+.relic-bar { position: absolute; right: calc(6 * var(--u)); top: calc(118 * var(--u)); display: none; flex-direction: column; gap: calc(4 * var(--u)); }
+.relic-icon {
+  width: calc(26 * var(--u)); height: calc(26 * var(--u)); border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  font-size: calc(14 * var(--tu)); background: radial-gradient(#4a2c6c, #1c1030); border: calc(1.5 * var(--u)) solid #c8a0ff; box-shadow: 0 0 calc(6 * var(--u)) #c8a0ff66; cursor: pointer;
+}

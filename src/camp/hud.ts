@@ -3,6 +3,7 @@ import { padConnected } from "./input";
 import { planWave } from "../core/waves";
 import { drawBat, LOOKS, unitSprite } from "./art";
 import { BLESSING_BY_ID, comboParts } from "./blessings";
+import { RELIC_BY_ID } from "./relics";
 import { PRE_MASTERY, BALLISTA_LEVELS, CAMP, TWIN, CATAPULT_LEVELS, carryCap, HEALER_LEVELS, MAGE_LEVELS, plotMaxed, rerollsLeft, SPIKES, TOWER_LEVELS, TOWER_SPECS, WATCH_LEVELS, WEATHER_INFO, NIGHT_EVENT_INFO, DASH, MISSION, MISSION_INFO, xpToNext, type Camp, type Plot, type PlotKind, type TowerSpec } from "./sim";
 
 /** Icons for buildings named in blessing requirements. */
@@ -304,6 +305,9 @@ export class CampHud {
   private boss = el("div", "boss");
   /** Tonight's Night Mission: what to do and how far along it is. */
   private missionChip = el("div", "mission-chip");
+  /** This run's relics: a column of icons down the right edge (tap / hover for the name). */
+  private relicBar = el("div", "relic-bar");
+  private relicKey = "";
   private lastMission = "";
   private bossName = el("div", "boss-name");
   private bossFill = el("div", "boss-fill");
@@ -383,7 +387,7 @@ export class CampHud {
       ev.stopPropagation();
       cb.onCallWave();
     };
-    root.append(this.info, this.toastHost, this.ability, this.tip, this.top, this.boss, this.missionChip, this.dashBtn, this.callBtn, this.countdown, this.bannerEl, this.overlay);
+    root.append(this.info, this.toastHost, this.ability, this.tip, this.top, this.boss, this.missionChip, this.relicBar, this.dashBtn, this.callBtn, this.countdown, this.bannerEl, this.overlay);
   }
 
   setSpeed(x: number): void {
@@ -792,6 +796,18 @@ export class CampHud {
     this.updateInfo(c);
     setDisplay(this.status, c.phase === "build" && !c.hero.dead ? "none" : "block");
     this.updateMission(c);
+    const rk = c.relics.join(",");
+    if (rk !== this.relicKey) {
+      this.relicKey = rk;
+      this.relicBar.replaceChildren(...c.relics.map((id) => {
+        const r = RELIC_BY_ID[id];
+        const i = el("div", "relic-icon", r.icon);
+        i.title = `${r.name} — ${r.desc}`;
+        i.onclick = () => this.toast(`${r.icon} ${r.name} — ${r.desc}`);
+        return i;
+      }));
+    }
+    setDisplay(this.relicBar, c.relics.length && (c.phase === "wave" || c.phase === "build") ? "flex" : "none");
     const abH = `${Math.round(c.abilityCharge * 100)}%`;
     if (this.abilityFill.style.height !== abH) this.abilityFill.style.height = abH;
     const ready = c.abilityCharge >= 1 && !c.hero.dead;

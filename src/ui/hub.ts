@@ -1,3 +1,4 @@
+import { CODEX, RELICS } from "../camp/relics";
 import { kingdomCard } from "./kingdom";
 import { WEAPONS, WEAPON_BY_ID, type WeaponId } from "../core/weapons";
 import { PETS, type PetId } from "../core/pets";
@@ -1190,6 +1191,7 @@ export class Hub {
     }
     body.append(el("div", "hub-hint records-title", SIDE_GAMES_ENABLED ? "Side games — best scores" : "Modes"), fun);
     this.bestiarySection(body, save);
+    this.codexSection(body, save);
     this.historySection(body, save);
     this.endlessTopSection(body, save);
   }
@@ -1224,6 +1226,22 @@ export class Hub {
     });
     box.append(back);
     this.show(box);
+  }
+
+  /** Relic Codex: every relic, revealed once found on a run (Night Missions turn them up). */
+  private codexSection(body: HTMLElement, save: SaveData): void {
+    const found = save.relics ?? [];
+    body.append(el("div", "hub-hint records-title", `📜 Relic Codex · ${found.length} / ${RELICS.length}`));
+    body.append(el("div", "hub-hint", found.length < RELICS.length ? `Complete Night Missions to find relics · +${CODEX.perFind} gold each new find, +${CODEX.complete} for the full set` : "Every relic found — the Codex is complete!"));
+    const grid = el("div", "lgb-grid");
+    for (const r of RELICS) {
+      const has = found.includes(r.id);
+      const tile = el("div", `lgb-tile${has ? "" : " lgb-unmet"}`);
+      tile.append(el("div", "lgb-art", has ? r.icon : "❔"), el("div", "lgb-name", has ? r.name : "???"));
+      if (has) tile.append(el("div", "lgb-traits", r.desc));
+      grid.append(tile);
+    }
+    body.append(grid);
   }
 
   /** Bestiary: every kind of foe, revealed once you've slain one. */
