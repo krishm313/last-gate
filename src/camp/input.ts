@@ -3,8 +3,8 @@ import type { Vec } from "./sim";
 // Gamepad: left stick / d-pad walk; buttons are translated into keyboard codes and fed to the
 // game's keyboard handler, so every context (menus, blessing pick, play) works the same way.
 
-/** Standard-mapping button index → the key it acts like. A = ability/confirm, B = back, X = call wave, Y/RB = speed, Start = pause. */
-const PAD_KEYS: Record<number, string> = { 0: "PadA", 1: "Escape", 2: "KeyC", 3: "KeyF", 5: "KeyF", 9: "Escape" };
+/** Standard-mapping button index → the key it acts like. A = ability/confirm, B = back, X = call wave, Y/RB = speed, LB = dash, Start = pause. */
+const PAD_KEYS: Record<number, string> = { 0: "PadA", 1: "Escape", 2: "KeyC", 3: "KeyF", 4: "ShiftLeft", 5: "KeyF", 9: "Escape" };
 /** D-pad left / up / right pick blessing cards 1 / 2 / 3. */
 // Blessing pick: d-pad left/up/right choose a card, LB rerolls.
 const PICK_BUTTONS = [[14, "Digit1"], [12, "Digit2"], [15, "Digit3"], [4, "KeyR"]] as const;

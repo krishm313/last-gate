@@ -1035,6 +1035,20 @@ export class CampRenderer {
           fx.rings.push({ x: ev.x, y: ev.y, r: 34, color: "#fff2b0", life: 0.4, max: 0.4, width: 3 });
           fx.burst(ev.x, ev.y - 4, "#fff2a0", 12, 140, { max: 0.5, size: 2.4, gravity: 120, shape: "spark" });
           break;
+        case "dash": {
+          // A gust of dust kicked up behind, and a pale streak of wind along the lunge.
+          fx.burst(ev.x, ev.y + 8, "rgba(210,196,160,0.8)", 7, 70, { max: 0.45, size: 4, gravity: -10, drag: 4 });
+          for (let i = 1; i <= 5; i++) {
+            const u = i / 6;
+            fx.burst(ev.x + (ev.tx - ev.x) * u, ev.y + (ev.ty - ev.y) * u - 10, "#e8f4ff", 1, 30, { max: 0.3, size: 2.4, gravity: 0, drag: 6, shape: "spark" });
+          }
+          break;
+        }
+        case "dashHit":
+          fx.burst(ev.x, ev.y - 10, "#ffffff", 8, 160, { max: 0.3, size: 2.4, gravity: 0, drag: 5, shape: "spark" });
+          fx.rings.push({ x: ev.x, y: ev.y - 8, r: 22, color: "#e8f4ff", life: 0.2, max: 0.2, width: 3 });
+          if (fx.trauma < 0.2) fx.shake(0.08);
+          break;
         case "mission":
           if (ev.action === "done") {
             fx.burst(ev.x, ev.y - 10, "#ffe066", 26, 220, { max: 0.8, size: 3, gravity: -40, shape: "spark" });
@@ -6250,6 +6264,16 @@ export class CampRenderer {
     const under = c.plots.find((p) => Math.abs(p.x - h.x) < CAMP.plotHalf && Math.abs(p.y - h.y) < CAMP.plotHalf);
     const upT = under ? this.time - (this.builtAt.get(under.id) ?? -9) : 9;
     const ghost = upT >= 0 && upT < 1.1 ? 0.35 + 0.65 * Math.max(0, (upT - 0.75) / 0.35) : 1;
+    // Dash-strike: two fading afterimages trail the lunge.
+    if (h.dashT > 0 && !h.dead) {
+      for (let i = 2; i >= 1; i--) {
+        ctx.save();
+        ctx.globalAlpha *= 0.22 * (3 - i);
+        ctx.translate(-h.dashVx * 0.035 * i, -h.dashVy * 0.035 * i);
+        this.drawHeroInner(ctx, c);
+        ctx.restore();
+      }
+    }
     if (ghost < 1) {
       ctx.save();
       ctx.globalAlpha *= ghost;

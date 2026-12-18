@@ -3,7 +3,7 @@ import { padConnected } from "./input";
 import { planWave } from "../core/waves";
 import { drawBat, LOOKS, unitSprite } from "./art";
 import { BLESSING_BY_ID, comboParts } from "./blessings";
-import { PRE_MASTERY, BALLISTA_LEVELS, CAMP, TWIN, CATAPULT_LEVELS, carryCap, HEALER_LEVELS, MAGE_LEVELS, plotMaxed, rerollsLeft, SPIKES, TOWER_LEVELS, TOWER_SPECS, WATCH_LEVELS, WEATHER_INFO, NIGHT_EVENT_INFO, MISSION, MISSION_INFO, xpToNext, type Camp, type Plot, type PlotKind, type TowerSpec } from "./sim";
+import { PRE_MASTERY, BALLISTA_LEVELS, CAMP, TWIN, CATAPULT_LEVELS, carryCap, HEALER_LEVELS, MAGE_LEVELS, plotMaxed, rerollsLeft, SPIKES, TOWER_LEVELS, TOWER_SPECS, WATCH_LEVELS, WEATHER_INFO, NIGHT_EVENT_INFO, DASH, MISSION, MISSION_INFO, xpToNext, type Camp, type Plot, type PlotKind, type TowerSpec } from "./sim";
 
 /** Icons for buildings named in blessing requirements. */
 const BUILDING_ICON: Record<string, string> = { ballista: "🏹", watch: "🗼", mage: "🔮", healer: "⛺", spikes: "🪤", barracks: "⚔️", catapult: "🪨", lumber: "🪵", forge: "⚒️", fortify: "🧱", hall: "🏰" };
@@ -145,6 +145,8 @@ const CHOOSE_BEAT_MS = 340;
 
 /** Deeper rules shown when "How to play" is opened from Settings. */
 const HOW_MORE: [string, string][] = [
+  ["💨", "Dash (Shift / the Dash button) lunges through foes, striking each one — you can't be hit mid-dash"],
+  ["🎯", "Most nights bring a Mission: hunt the marked Champion, hold the shrine, or rescue a villager — for gold and a full ability"],
   ["🪵", "Build the Lumber Camp, then walk to its pile to pick up logs — they unlock tower Lv 3–4, catapults and stone walls"],
   ["⚒️", "The Forge turns logs into bows: walk logs past it, then carry the bows past your towers (+6% damage each)"],
   ["🎯", "At Lv 3 each archer tower picks a path: Fire, Frost or Volley"],
@@ -291,6 +293,9 @@ export class CampHud {
   private previewKey = "";
   private ability = el("button", "ability");
   private abilityFill = el("div", "ability-fill");
+  /** Dash-strike button (beside the ability): its fill drains while it recharges. */
+  private dashBtn = el("button", "dash-btn");
+  private dashFill = el("div", "dash-fill");
   private abilityIcon = el("div", "ability-icon");
   private abilityLabel = el("div", "ability-label");
   private lastTip = "";
@@ -315,13 +320,19 @@ export class CampHud {
   private lastCoins = -1;
   private lastCount = -1;
 
-  constructor(root: HTMLElement, cb: { onToggleMute: () => boolean; onCallWave: () => void; onPause: () => void; onAbility: () => void; onSpeed: () => number }) {
+  constructor(root: HTMLElement, cb: { onToggleMute: () => boolean; onCallWave: () => void; onPause: () => void; onAbility: () => void; onDash: () => void; onSpeed: () => number }) {
     this.speedBtn.onclick = () => this.setSpeed(cb.onSpeed());
     this.ability.append(this.abilityFill, this.abilityIcon, this.abilityLabel);
     if (FINE_POINTER) this.ability.append(el("div", "ability-key", "Space"));
     this.ability.onpointerdown = (ev) => {
       ev.stopPropagation();
       cb.onAbility();
+    };
+    this.dashBtn.append(this.dashFill, el("div", "dash-icon", "💨"), el("div", "dash-label", "Dash"));
+    if (FINE_POINTER) this.dashBtn.append(el("div", "ability-key", "Shift"));
+    this.dashBtn.onpointerdown = (ev) => {
+      ev.stopPropagation();
+      cb.onDash();
     };
     const hallIcon = el("div", "pill-icon", "🏰");
     const hallBar = el("div", "hall-bar");
@@ -372,7 +383,7 @@ export class CampHud {
       ev.stopPropagation();
       cb.onCallWave();
     };
-    root.append(this.info, this.toastHost, this.ability, this.tip, this.top, this.boss, this.missionChip, this.callBtn, this.countdown, this.bannerEl, this.overlay);
+    root.append(this.info, this.toastHost, this.ability, this.tip, this.top, this.boss, this.missionChip, this.dashBtn, this.callBtn, this.countdown, this.bannerEl, this.overlay);
   }
 
   setSpeed(x: number): void {
@@ -789,6 +800,10 @@ export class CampHud {
       window.setTimeout(() => this.ability.classList.remove("charged"), 600);
     }
     this.ability.classList.toggle("ready", ready);
+    setDisplay(this.dashBtn, (c.phase === "wave" || c.phase === "build") && !c.hero.dead ? "flex" : "none");
+    const dH = `${Math.round((1 - c.hero.dashCd / DASH.cd) * 100)}%`;
+    if (this.dashFill.style.height !== dH) this.dashFill.style.height = dH;
+    this.dashBtn.classList.toggle("ready", c.hero.dashCd <= 0);
     const boss = c.enemies.find((e) => e.def.boss);
     setDisplay(this.boss, boss ? "block" : "none");
     // (Toasts drop below the boss bar while it's up — "New in the Bestiary" used to sit on top of it.)

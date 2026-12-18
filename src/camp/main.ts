@@ -123,6 +123,7 @@ let lastCourierSfx = 0;
 /** Set by finishRun: this run's best kill streak is a new lifetime record. */
 let streakIsBest = false;
 let abilityQueued = false;
+let dashQueued = false;
 /** Buildings unlocked by the wave just held (announced when the build phase starts). */
 let unlockedLabels: string[] = [];
 /** Fast-forward multiplier (1×, 2×, 3×); resets each run. */
@@ -146,6 +147,7 @@ const hud = new CampHud(uiRoot, {
   onCallWave: () => (callWave = true),
   onPause: () => setPaused(true),
   onAbility: () => (abilityQueued = true),
+  onDash: () => (dashQueued = true),
   onSpeed: () => cycleSpeed(),
 });
 const hub = new Hub(uiRoot, {
@@ -1224,6 +1226,7 @@ function onKey(e: KeyboardEvent): void {
   if (e.code === "Escape" || e.code === "KeyP") return e.repeat ? undefined : setPaused(!paused);
   if (paused || e.repeat) return;
   if (e.code === "Space") abilityQueued = true;
+  if (e.code === "ShiftLeft" || e.code === "ShiftRight" || e.code === "KeyE") dashQueued = true;
   if (e.code === "KeyC" || enter) callWave = true;
   if (e.code === "KeyF") hud.setSpeed(cycleSpeed());
 }
@@ -1408,6 +1411,8 @@ function playSfx(ev: CampEvent, c: Camp) {
     case "kiteDrop":
     case "starLand":
     case "starGrab":
+    case "dash":
+    case "dashHit":
     case "climb":
     case "climbOver":
     case "pierce":
@@ -1566,9 +1571,10 @@ function frame(now: number) {
     while (accumulator >= STEP) {
       interp.snapshot(c);
       if (c.reverse) campBotStep(c);
-      else step(c, { move, callWave, ability: abilityQueued });
+      else step(c, { move, callWave, ability: abilityQueued, dash: dashQueued });
       callWave = false;
       abilityQueued = false;
+      dashQueued = false;
       accumulator -= STEP;
     }
     const events = drainEvents(c);

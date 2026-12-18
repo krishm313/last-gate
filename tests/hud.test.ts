@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { CampHud } from "../src/camp/hud";
 import { createCamp } from "../src/camp/sim";
 
-const cb = { onToggleMute: () => false, onCallWave: () => {}, onPause: () => {}, onAbility: () => {}, onSpeed: () => 1 };
+const cb = { onToggleMute: () => false, onCallWave: () => {}, onPause: () => {}, onAbility: () => {}, onDash: () => {}, onSpeed: () => 1 };
 
 describe("camp HUD", () => {
   it("hall-hit flash clears itself and never fires on a new run's first frame", () => {

@@ -255,6 +255,10 @@ export const STARFALL = { every: 7, life: 9, gold: 6, perWave: 1, reach: 30, fal
  *  weapon and ability hit in full): fell him before he reaches the wall. shrine — stand in a ring out in
  *  the field for `shrineNeed` s in total. rescue — reach a villager lost beyond the wall and lead them back
  *  through the gate before they flee (`rescueFlee` s). Success: a gold burst + a full ability charge. */
+/** Dash-strike: the King lunges `dist` px in `time` s (untouchable meanwhile), striking every foe within
+ *  `radius` of his path for `damage` × his shot damage (his own blow: full damage to a warded Champion);
+ *  recharges in `cd` s. Smaller foes are knocked aside by `knock` px. */
+export const DASH = { dist: 120, time: 0.16, cd: 4, damage: 3.5, radius: 26, knock: 16 };
 export type MissionKind = "hunt" | "shrine" | "rescue";
 export const MISSION_INFO: Record<MissionKind, { icon: string; name: string; desc: string; done: string }> = {
   hunt: { icon: "🎯", name: "Hunt the Champion", desc: "Towers barely scratch him — fell him yourself before he reaches the wall", done: "Champion slain!" },
@@ -488,6 +492,13 @@ export interface Hero {
   payTime: number;
   payTimer: number;
   payingPlot: string | null;
+  /** Dash-strike: seconds left of the lunge (0 = not dashing), its velocity, and foes already struck. */
+  dashT: number;
+  dashVx: number;
+  dashVy: number;
+  dashHit: number[];
+  /** Seconds until the dash is ready again. */
+  dashCd: number;
 }
 
 export type CampEvent =
@@ -557,6 +568,9 @@ export type CampEvent =
   | { type: "unload"; x: number; y: number; count: number }
   /** A hired Sellsword joins the night. */
   | { type: "sellsword"; x: number; y: number }
+  /** Dash-strike: the King lunges from (x, y) toward (tx, ty), striking `hits` foes on the way. */
+  | { type: "dash"; x: number; y: number; tx: number; ty: number }
+  | { type: "dashHit"; x: number; y: number }
   /** Night Missions: announced / done / failed. */
   | { type: "mission"; kind: MissionKind; action: "start" | "done" | "failed"; x: number; y: number; gold?: number }
   /** Starfall Night: a star landed / the King grabbed one. */
@@ -614,6 +628,8 @@ export interface CampInput {
   callWave?: boolean;
   /** Use the hero ability (ignored unless charged). */
   ability?: boolean;
+  /** Dash-strike (ignored while it recharges). */
+  dash?: boolean;
 }
 
 export interface Camp {
@@ -1045,6 +1061,7 @@ export function createCamp(seed: number, chapter: ChapterDef = CHAPTERS[0]!, set
     hero: {
       x: lay.heroSpawn.x, y: lay.heroSpawn.y, hp: CAMP.heroHp * mods.heroHp, maxHp: CAMP.heroHp * mods.heroHp, coins: setup.startCoins ?? 12, logs: 0, bows: 0, cooldown: 0, facing: -Math.PI / 2,
       sinceHit: 99, dead: false, respawn: 0, moving: false, payTime: 0, payTimer: 0, payingPlot: null,
+      dashT: 0, dashVx: 0, dashVy: 0, dashHit: [], dashCd: 0,
     },
     workers: [],
     allies: [],
@@ -1229,7 +1246,45 @@ function updateHero(c: Camp, input: CampInput): void {
   }
   const len = Math.hypot(input.move.x, input.move.y);
   h.moving = len > 0.05;
-  if (h.moving) {
+  h.dashCd = Math.max(0, h.dashCd - STEP);
+  if (input.dash && h.dashCd <= 0 && h.dashT <= 0 && (c.phase === "wave" || c.phase === "build")) {
+    // Lunge the way he's walking (or facing, standing still).
+    const a = len > 0.05 ? Math.atan2(input.move.y, input.move.x) : h.facing;
+    const v = DASH.dist / DASH.time;
+    h.dashVx = Math.cos(a) * v;
+    h.dashVy = Math.sin(a) * v;
+    h.dashT = DASH.time;
+    h.dashHit = [];
+    h.dashCd = DASH.cd;
+    c.events.push({ type: "dash", x: h.x, y: h.y, tx: h.x + Math.cos(a) * DASH.dist, ty: h.y + Math.sin(a) * DASH.dist });
+  }
+  if (h.dashT > 0) {
+    h.dashT = Math.max(0, h.dashT - STEP);
+    const nx = Math.max(30, Math.min(MAP_W - 30, h.x + h.dashVx * STEP));
+    const ny = Math.max(FOREST_Y - 120, Math.min(MAP_H - 100, h.y + h.dashVy * STEP));
+    // The wall still stops him (slide along it, as when walking).
+    if (heroPassable(c, nx, ny)) { h.x = nx; h.y = ny; }
+    else if (heroPassable(c, nx, h.y)) h.x = nx;
+    else if (heroPassable(c, h.x, ny)) h.y = ny;
+    else h.dashT = 0;
+    const dmg = heroShotDamage(c) * DASH.damage;
+    for (const e of c.enemies) {
+      if (e.hp <= 0 || (e.burrow && e.burrow > 0) || h.dashHit.includes(e.id)) continue;
+      const r = DASH.radius + e.def.radius;
+      if ((e.x - h.x) ** 2 + (e.y - h.y) ** 2 > r * r) continue;
+      h.dashHit.push(e.id);
+      damageEnemy(c, e, dmg, "hero");
+      if (!e.def.boss && !e.def.flying) {
+        // Knocked aside, away from the line of the lunge.
+        const sp = Math.hypot(h.dashVx, h.dashVy) || 1;
+        const side = (e.x - h.x) * -h.dashVy + (e.y - h.y) * h.dashVx >= 0 ? 1 : -1;
+        e.x += (-h.dashVy / sp) * side * DASH.knock;
+        e.y += (h.dashVx / sp) * side * DASH.knock;
+      }
+      c.events.push({ type: "dashHit", x: e.x, y: e.y });
+    }
+    h.moving = true;
+  } else if (h.moving) {
     const k = Math.min(1, len);
     const spd = CAMP.heroSpeed * c.mods.heroSpeed * tideSlow(c, h.y) * bogSlow(c, h.x, h.y);
     const vx = (input.move.x / len) * k * spd * STEP;
@@ -2156,7 +2211,7 @@ function damageWall(c: Camp, seg: number, raw: number): void {
 
 function damageHero(c: Camp, raw: number): void {
   const h = c.hero;
-  if (h.dead) return;
+  if (h.dead || h.dashT > 0) return;
   h.hp -= raw;
   h.sinceHit = 0;
   c.events.push({ type: "heroHit", x: h.x, y: h.y, damage: Math.round(raw) });
