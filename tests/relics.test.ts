@@ -80,3 +80,20 @@ describe("relics", () => {
     expect(back.relics).toEqual(["stormboots", "phoenix"]);
   });
 });
+
+describe("elite relic drops", () => {
+  it("some slain elites drop a relic, most don't", () => {
+    let drops = 0;
+    for (let k = 0; k < 200; k++) {
+      const c = nightCamp();
+      const e = spawnEnemy(c, { at: 0, enemy: "footman", hpMult: 1, lane: 0.5 }, { x: 300, y: 300 });
+      e.elite = "armored";
+      e.id = 1000 + k;
+      e.hp = 0;
+      step(c, still);
+      if (c.relics.length) drops++;
+    }
+    expect(drops).toBeGreaterThan(4);
+    expect(drops).toBeLessThan(35);
+  });
+});

@@ -177,6 +177,9 @@ export interface RunSummary {
   /** The streak above is a new lifetime best. */
   streakIsBest?: boolean;
   flawless?: number;
+  /** Night Missions completed and relics found this run (icons). */
+  missions?: number;
+  relics?: string[];
   /** Daily streak reached by this (first) daily clear. */
   dailyStreak?: number;
   tip?: string;
@@ -1808,6 +1811,8 @@ export class Hub {
     if (r.heroLevel) row("Hero level reached", String(r.heroLevel));
     if (r.streak && r.streak >= 5) row("Best kill streak", `x${r.streak}${r.streakIsBest ? " · new best!" : ""}`, r.streakIsBest ? "best" : "");
     if (r.flawless) row("Flawless nights", `✨ ${r.flawless}`);
+    if (r.missions) row("Missions done", `🎯 ${r.missions}`);
+    if (r.relics?.length) row("Relics found", r.relics.join(" "));
     const secs = Math.round(r.minutes * 60);
     row("Time", `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`);
     row("Battle loot", `● ${r.coins}`);

@@ -260,6 +260,8 @@ export const STARFALL = { every: 7, life: 9, gold: 6, perWave: 1, reach: 30, fal
  *  `radius` of his path for `damage` × his shot damage (his own blow: full damage to a warded Champion);
  *  recharges in `cd` s. Smaller foes are knocked aside by `knock` px. */
 export const DASH = { dist: 120, time: 0.16, cd: 4, damage: 3.5, radius: 26, knock: 16 };
+/** Chance an elite foe drops a relic when slain. */
+export const RELIC_ELITE_CHANCE = 0.08;
 export type MissionKind = "hunt" | "shrine" | "rescue" | "escort";
 export const MISSION_INFO: Record<MissionKind, { icon: string; name: string; desc: string; done: string }> = {
   hunt: { icon: "🎯", name: "Hunt the Champion", desc: "Towers barely scratch him — fell him yourself before he reaches the wall", done: "Champion slain!" },
@@ -3283,6 +3285,15 @@ function reap(c: Camp): void {
       // Enemies that removed themselves (a sapper blowing up on the wall/hall, an escaped treasure goblin)
       // were not killed by the player: no kill, XP, coins, streak or kill event.
       if (e.exploded) continue;
+      // Elites sometimes carry a relic (hashed per foe: the run's RNG is untouched).
+      if (e.elite && !c.reverse && c.relics.length < 12) {
+        let hh = (c.seed * 2654435761 + e.id * 2246822519) | 0;
+        hh = Math.imul(hh ^ (hh >>> 15), 2654435761);
+        if ((((hh ^ (hh >>> 13)) >>> 0) % 10000) / 10000 < RELIC_ELITE_CHANCE) {
+          const r = nextRelic(c.seed, c.wave + 100, c.relics);
+          if (r) grantRelic(c, r, e.x, e.y);
+        }
+      }
       if (e.marked && c.mission?.state === "active" && c.mission.kind === "hunt") {
         c.mission.x = e.x;
         c.mission.y = e.y;
