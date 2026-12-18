@@ -14,7 +14,7 @@ import { drawBossCard, drawDanger, drawMood } from "./overlays";
 import { drawBat, drawIcon, drawRam, drawUnit, drawUnitCached, INK, LOOKS, makeTreeSprite, softShadow, type IconKind } from "./art";
 import { drawVisitor, VISITOR_LEAVE, type VisitorAnim } from "./visitors";
 import { BLESSING_BY_ID } from "./blessings";
-import { ACID, BANNER_R, STARFALL, PRE_MASTERY, ELITE_INFO, HEALER_LEVELS, LANES_X, RALLY, REVERSE, SPIKES, WATCH_LEVELS, type Weather } from "./sim";
+import { ACID, BANNER_R, MISSION, STARFALL, PRE_MASTERY, ELITE_INFO, HEALER_LEVELS, LANES_X, RALLY, REVERSE, SPIKES, WATCH_LEVELS, type Weather } from "./sim";
 import { ballistaShots, buildingSprite, drawBallista, drawBallistaShots, riseScale, coinIcon, drawBarracks, drawBowItem, drawCatapult, drawForge, drawForgeZones, drawHall, drawLogPile, drawLumberCamp, drawTower, outlined, stoneSegment } from "./buildings";
 import {
   BOWS_PER_TOWER, CAMP, GROVE, plotCost, plotLogCost, plotMaxed, reduction, repairNeeded, TOWER_LEVELS,
@@ -1035,6 +1035,13 @@ export class CampRenderer {
           fx.rings.push({ x: ev.x, y: ev.y, r: 34, color: "#fff2b0", life: 0.4, max: 0.4, width: 3 });
           fx.burst(ev.x, ev.y - 4, "#fff2a0", 12, 140, { max: 0.5, size: 2.4, gravity: 120, shape: "spark" });
           break;
+        case "mission":
+          if (ev.action === "done") {
+            fx.burst(ev.x, ev.y - 10, "#ffe066", 26, 220, { max: 0.8, size: 3, gravity: -40, shape: "spark" });
+            fx.rings.push({ x: ev.x, y: ev.y, r: 70, color: "#ffe066", life: 0.5, max: 0.5, width: 5 });
+            fx.number(ev.x, ev.y - 40, `+${ev.gold}`, "#ffe066", 18, 1.1);
+          } else if (ev.action === "failed") fx.rings.push({ x: ev.x, y: ev.y, r: 40, color: "#ff8a70", life: 0.4, max: 0.4, width: 3 });
+          break;
         case "starGrab":
           fx.burst(ev.x, ev.y - 6, "#ffe066", 18, 180, { max: 0.6, size: 2.8, gravity: -60, shape: "spark" });
           fx.rings.push({ x: ev.x, y: ev.y, r: 42, color: "#ffe066", life: 0.35, max: 0.35, width: 4 });
@@ -1844,6 +1851,7 @@ export class CampRenderer {
     this.drawIncome(ctx, c);
     this.drawCoins(ctx, c);
     if (c.stars.length) this.drawStarfall(ctx, c);
+    if (c.mission && c.phase === "wave") this.drawMissionGround(ctx, c);
 
     // Depth-sorted actors and props.
     // a: the base line an object stands on (defaults to y), used to draw it upright in the flipped view.
@@ -1921,6 +1929,8 @@ export class CampRenderer {
       for (const ch of this.chickens) items.push({ y: ch.y, draw: () => this.drawChicken(ctx, ch) });
     }
     for (const w of c.workers) items.push({ y: w.y, draw: () => this.drawWorker(ctx, c, w) });
+    const vm = c.phase === "wave" ? c.mission : null;
+    if (vm?.kind === "rescue" && vm.state !== "failed") items.push({ y: vm.y, draw: () => this.drawVillager(ctx, c, vm) });
     // The log drop-off only means something once a lumber camp exists: before that it was an unlabeled empty box.
     if (c.lumberPile > 0 || c.plots.some((p) => p.kind === "lumber" && p.level > 0))
       items.push({
@@ -2000,6 +2010,7 @@ export class CampRenderer {
       if (this.flip && Math.abs(it.y) < 1e5) this.upright(ctx, it.a ?? it.y, it.draw);
       else it.draw();
     }
+    if (c.mission?.state === "active" && c.phase === "wave") this.drawMissionMarker(ctx, c);
     // Hero tucked behind a building: draw them again on top, a bit see-through, so they never get lost.
     if (this.heroBehind && !c.hero.dead) {
       ctx.globalAlpha = 0.85;
@@ -3751,6 +3762,9 @@ export class CampRenderer {
     if (c.pet?.kind === "falcon") out.push({ x: c.pet.x, y: c.pet.y - 60, r: 46 });
     // Starfall Night: each fallen star glows in the dark (a lure worth the walk).
     for (const st of c.stars) if (st.t >= 0) out.push({ x: st.x, y: st.y - 6, r: 60 * Math.min(1, (STARFALL.life - st.t) / 1.5) + 8, b: st.y });
+    // Night Missions: the shrine, the lost villager and the marked Champion all stand in their own light.
+    const ml = c.phase === "wave" && c.mission?.state === "active" ? c.mission : null;
+    if (ml && (ml.kind !== "hunt" || ml.foe)) out.push({ x: ml.x, y: ml.y - 10, r: ml.kind === "shrine" ? 78 : 58, b: ml.y });
     // Torch-bearers in the horde: moving pools of light in the dark.
     for (const e of this.torchBearers(c)) out.push({ x: e.x + 8, y: e.y - 10, r: 62, f: 1, b: e.y });
     // Barracks soldiers carry a lantern, so your own men read in a night brawl at the gate.
@@ -4558,6 +4572,118 @@ export class CampRenderer {
 
   /** Starfall Night: a falling star streaks in from the upper left; once down it lies in the grass as a
    *  pulsing four-point star with a soft glow and a rising glitter, fading in its last seconds. */
+  /** Night Mission ground marks: the shrine's ring (filling as the King holds it), the hunt's gold ring. */
+  private drawMissionGround(ctx: CanvasRenderingContext2D, c: Camp): void {
+    const m = c.mission!;
+    const T = this.time;
+    if (m.kind === "shrine") {
+      const R = MISSION.shrineR;
+      const done = m.state === "done";
+      if (m.state === "failed") return;
+      const u = done ? 1 : m.progress / MISSION.shrineNeed;
+      const h = c.hero;
+      const inside = !h.dead && ((h.x - m.x) / R) ** 2 + ((h.y - m.y) / (R * 0.5)) ** 2 < 1;
+      ctx.save();
+      ctx.translate(m.x, m.y);
+      ctx.scale(1, 0.5);
+      ctx.globalCompositeOperation = "lighter";
+      const glow = this.blob("shrineglow2", [[0, "rgba(150,210,255,0.5)"], [0.7, "rgba(120,180,255,0.16)"], [1, "rgba(110,170,255,0)"]]);
+      this.drawBlob(ctx, glow, 0, 0, R * 1.6, R * 1.6, (inside ? 1 : 0.7) * (0.85 + 0.15 * Math.sin(T * 4)));
+      ctx.globalCompositeOperation = "source-over";
+      // Rune circle: a filled disc of pale light, a dashed outer ring turning slowly, rune ticks, and the
+      // progress arc filling round it (gold; green once held).
+      ctx.fillStyle = "rgba(170,220,255,0.16)";
+      ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "rgba(200,235,255,0.85)";
+      ctx.setLineDash([12, 7]);
+      ctx.lineDashOffset = -T * 24;
+      ctx.beginPath(); ctx.arc(0, 0, R + 9, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + T * 0.4;
+        ctx.beginPath(); ctx.moveTo(Math.cos(a) * (R - 6), Math.sin(a) * (R - 6)); ctx.lineTo(Math.cos(a) * (R + 2), Math.sin(a) * (R + 2)); ctx.stroke();
+      }
+      ctx.lineWidth = 8;
+      ctx.lineCap = "round";
+      ctx.strokeStyle = done ? "#a8ff7a" : "#ffd040";
+      if (u > 0.01) { ctx.beginPath(); ctx.arc(0, 0, R + 9, -Math.PI / 2, -Math.PI / 2 + u * Math.PI * 2); ctx.stroke(); }
+      ctx.restore();
+      // Standing stone at the back of the circle (so the King standing in it never hides it), its rune lit.
+      const sx = m.x, sy = m.y - R * 0.5 - 2;
+      ctx.save();
+      softShadow(ctx, sx, sy + 1, 10, 3, 0.3);
+      ctx.fillStyle = "#9a9488";
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(sx - 9, sy); ctx.lineTo(sx - 7, sy - 32); ctx.quadraticCurveTo(sx, sy - 41, sx + 7, sy - 32); ctx.lineTo(sx + 9, sy); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#7a7468";
+      ctx.fillRect(sx + 2, sy - 30, 4, 28);
+      ctx.globalCompositeOperation = "lighter";
+      this.drawBlob(ctx, glow, sx, sy - 22, 14, 14, 0.9);
+      ctx.globalCompositeOperation = "source-over";
+      ctx.fillStyle = done ? "#c8ffb0" : `rgba(210,240,255,${(0.7 + 0.3 * Math.sin(T * 6)).toFixed(3)})`;
+      ctx.beginPath(); ctx.arc(sx, sy - 22, 3.6, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      if (inside && !done && this.fx.particles.length < 400 && Math.floor(T * 20) % 2 === 0)
+        this.fx.burst(m.x + Math.sin(T * 13) * R * 0.8, m.y + Math.cos(T * 7) * R * 0.35, "#ffe9a0", 1, 25, { max: 0.8, size: 2.2, gravity: -70, shape: "spark" });
+    } else if (m.kind === "hunt" && m.state === "active" && m.foe) {
+      const e = c.enemies.find((o) => o.id === m.foe);
+      if (!e) return;
+      const r = e.def.radius * 1.6;
+      ctx.save();
+      ctx.translate(e.x, e.y + e.def.radius * 0.9);
+      ctx.scale(1, 0.45);
+      ctx.rotate(T * 1.2);
+      ctx.strokeStyle = "rgba(255,208,64,0.9)";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  /** The hunt's Champion: a bobbing gold chevron overhead, so he's never lost in the crowd. */
+  private drawMissionMarker(ctx: CanvasRenderingContext2D, c: Camp): void {
+    const m = c.mission!;
+    if (m.kind !== "hunt" || !m.foe) return;
+    const e = c.enemies.find((o) => o.id === m.foe);
+    if (!e) return;
+    const y = e.y - e.def.radius * 2.9 - 6 + Math.sin(this.time * 5) * 3;
+    ctx.save();
+    ctx.fillStyle = "#ffd040";
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(e.x - 9, y - 10); ctx.lineTo(e.x + 9, y - 10); ctx.lineTo(e.x, y + 2); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    drawIcon(ctx, "crown", e.x, y - 20, 7, "#ffd040");
+    ctx.restore();
+  }
+
+  /** Rescue: the lost villager — waving for help out in the field, then trotting after the King. */
+  private drawVillager(ctx: CanvasRenderingContext2D, c: Camp, m: { x: number; y: number; follow: boolean; state: string }): void {
+    const h = c.hero;
+    const flip = m.follow ? h.x < m.x : Math.sin(this.time * 0.7) > 0;
+    softShadow(ctx, m.x, m.y + 2, 10, 3.5, 0.3);
+    this.drawLumberjack(ctx, m.x, m.y + 4, m.follow, m.follow ? this.time : 0, flip);
+    if (!m.follow && m.state === "active") {
+      // A "!" bubble bobbing overhead.
+      const y = m.y - 46 + Math.sin(this.time * 6) * 2;
+      ctx.save();
+      ctx.fillStyle = "#fff6d8";
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(m.x, y, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#c8301a";
+      ctx.fillRect(m.x - 1.3, y - 5, 2.6, 6);
+      ctx.fillRect(m.x - 1.3, y + 2.4, 2.6, 2.4);
+      ctx.restore();
+    }
+  }
+
   private drawStarfall(ctx: CanvasRenderingContext2D, c: Camp): void {
     const glow = this.blob("starglow", [[0, "rgba(255,248,200,1)"], [0.4, "rgba(255,220,120,0.5)"], [1, "rgba(255,200,80,0)"]]);
     ctx.save();
@@ -7257,6 +7383,10 @@ export class CampRenderer {
       edgeArrow(st, "#c8a0ff", "star", 1.2);
       starArrows++;
     }
+
+    // Night Mission target off screen: a gold arrow (the reason to leave the gate tonight).
+    const mt = c.phase === "wave" && c.mission?.state === "active" ? c.mission : null;
+    if (mt && (mt.kind !== "hunt" || mt.foe) && !(mt.kind === "rescue" && mt.follow) && !visibleThreat(mt)) edgeArrow(mt, "#ffd56a", mt.kind === "hunt" ? "crown" : "star", 1.3);
 
     // Guide: point at the cheapest plot the hero can afford right now (or the income pile when broke).
     if (h.dead) return;

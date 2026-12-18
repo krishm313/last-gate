@@ -3,7 +3,7 @@ import { padConnected } from "./input";
 import { planWave } from "../core/waves";
 import { drawBat, LOOKS, unitSprite } from "./art";
 import { BLESSING_BY_ID, comboParts } from "./blessings";
-import { PRE_MASTERY, BALLISTA_LEVELS, CAMP, TWIN, CATAPULT_LEVELS, carryCap, HEALER_LEVELS, MAGE_LEVELS, plotMaxed, rerollsLeft, SPIKES, TOWER_LEVELS, TOWER_SPECS, WATCH_LEVELS, WEATHER_INFO, NIGHT_EVENT_INFO, xpToNext, type Camp, type Plot, type PlotKind, type TowerSpec } from "./sim";
+import { PRE_MASTERY, BALLISTA_LEVELS, CAMP, TWIN, CATAPULT_LEVELS, carryCap, HEALER_LEVELS, MAGE_LEVELS, plotMaxed, rerollsLeft, SPIKES, TOWER_LEVELS, TOWER_SPECS, WATCH_LEVELS, WEATHER_INFO, NIGHT_EVENT_INFO, MISSION, MISSION_INFO, xpToNext, type Camp, type Plot, type PlotKind, type TowerSpec } from "./sim";
 
 /** Icons for buildings named in blessing requirements. */
 const BUILDING_ICON: Record<string, string> = { ballista: "🏹", watch: "🗼", mage: "🔮", healer: "⛺", spikes: "🪤", barracks: "⚔️", catapult: "🪨", lumber: "🪵", forge: "⚒️", fortify: "🧱", hall: "🏰" };
@@ -297,6 +297,9 @@ export class CampHud {
   private bannerEl = el("div", "banner");
   private overlay = el("div", "overlay");
   private boss = el("div", "boss");
+  /** Tonight's Night Mission: what to do and how far along it is. */
+  private missionChip = el("div", "mission-chip");
+  private lastMission = "";
   private bossName = el("div", "boss-name");
   private bossFill = el("div", "boss-fill");
   private bossChip = el("div", "boss-chip");
@@ -369,7 +372,7 @@ export class CampHud {
       ev.stopPropagation();
       cb.onCallWave();
     };
-    root.append(this.info, this.toastHost, this.ability, this.tip, this.top, this.boss, this.callBtn, this.countdown, this.bannerEl, this.overlay);
+    root.append(this.info, this.toastHost, this.ability, this.tip, this.top, this.boss, this.missionChip, this.callBtn, this.countdown, this.bannerEl, this.overlay);
   }
 
   setSpeed(x: number): void {
@@ -745,6 +748,26 @@ export class CampHud {
 
   private abilityId = "";
 
+  private updateMission(c: Camp): void {
+    const m = c.phase === "wave" ? c.mission : null;
+    let text = "";
+    let cls = "";
+    if (m) {
+      const info = MISSION_INFO[m.kind];
+      if (m.state === "done") { text = `${info.icon} ${info.done}`; cls = "done"; }
+      else if (m.state === "failed") { text = `${info.icon} Mission failed`; cls = "failed"; }
+      else if (m.kind === "shrine") text = `${info.icon} Hold the shrine · ${Math.floor(m.progress)}/${MISSION.shrineNeed}s`;
+      else if (m.kind === "rescue") text = m.follow ? `${info.icon} Lead them back through the gate!` : `${info.icon} Rescue the villager · ${Math.max(0, Math.ceil(MISSION.rescueFlee - m.progress))}s`;
+      else text = m.foe ? `${info.icon} Slay the marked Champion yourself!` : `${info.icon} A Champion is coming…`;
+    }
+    const key = `${text}|${cls}`;
+    if (key === this.lastMission) return;
+    this.lastMission = key;
+    setDisplay(this.missionChip, text ? "block" : "none");
+    this.missionChip.textContent = text;
+    this.missionChip.className = `mission-chip${cls ? ` ${cls}` : ""}`;
+  }
+
   update(c: Camp): void {
     if (c.ability !== this.abilityId) {
       this.abilityId = c.ability;
@@ -757,6 +780,7 @@ export class CampHud {
     this.updatePreview(c);
     this.updateInfo(c);
     setDisplay(this.status, c.phase === "build" && !c.hero.dead ? "none" : "block");
+    this.updateMission(c);
     const abH = `${Math.round(c.abilityCharge * 100)}%`;
     if (this.abilityFill.style.height !== abH) this.abilityFill.style.height = abH;
     const ready = c.abilityCharge >= 1 && !c.hero.dead;

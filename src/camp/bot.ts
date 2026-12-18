@@ -38,7 +38,8 @@ export function campBotInput(c: Camp): CampInput {
       coin = k;
     }
   }
-  if (coin && h.coins < carryCap(c) && best < 400) return go(coin);
+  const onMission = c.phase === "wave" && c.mission?.state === "active";
+  if (coin && h.coins < carryCap(c) && best < (onMission ? 120 : 400)) return go(coin);
 
   // 2. Spend: wall repair if badly damaged, otherwise the cheapest unfinished plot we can afford soon.
   const wallFrac = c.segments.reduce((a, s) => a + s.hp / s.maxHp, 0) / c.segments.length;
@@ -66,6 +67,20 @@ export function campBotInput(c: Camp): CampInput {
     if (needLogs > h.logs && c.lumberPile > 0 && h.logs < 20) return go(c.lay.lumberPile);
     const coinsOk = h.coins >= Math.min(plotCost(target) - target.paid, 25) && (plotCost(target) > target.paid ? h.coins > 0 : true);
     if (coinsOk && needLogs <= h.logs) return go(target);
+  }
+
+  // 2b. Nothing to spend on right now: go out for tonight's Night Mission while it's safe enough.
+  const m = c.mission;
+  if (c.phase === "wave" && m?.state === "active" && h.hp > h.maxHp * 0.45 && !(globalThis as { __noMissions?: boolean }).__noMissions) {
+    const crowd = (v: Vec, r: number) => c.enemies.filter((e) => !e.marked && Math.hypot(e.x - v.x, e.y - v.y) < r).length;
+    if (m.kind === "hunt" && m.foe) {
+      const e = c.enemies.find((o) => o.id === m.foe);
+      if (e && crowd(e, 110) <= 4) return go({ x: e.x, y: Math.min(WALL_Y + 60, e.y + 110) });
+    } else if (m.kind === "shrine" && crowd(m, 100) <= 5) return go(m);
+    else if (m.kind === "rescue") {
+      if (m.follow) return go({ x: GATE_X, y: WALL_Y + 70 });
+      if (crowd(m, 100) <= 5) return go(m);
+    }
   }
 
   // 3. Grab the hall's income.

@@ -1544,3 +1544,13 @@ body.hero-dead canvas { filter: saturate(0.25) brightness(0.8); }
 .lgcq-pip.on { background: linear-gradient(#ffe27a, #e8a020); color: #2a1a04; border-color: #7a4a10; }
 .lgbn-panel .lgbn-chip .lgbn-week { margin-top: calc(3 * var(--u)); font-size: calc(7.5 * var(--tu)); line-height: 1.2; font-weight: 800; color: #2a1a04; background: linear-gradient(#ffe27a, #f2b83a); border-radius: calc(6 * var(--u)); padding: calc(1.5 * var(--u)) calc(4 * var(--u)); }
 .lgbn-panel .lgbn-chip .lgbn-week.done { background: #3a4a2a; color: #b8e890; }
+
+/* Night Mission chip: centred under the HUD during a night (missions never fall on boss nights). */
+.mission-chip {
+  position: absolute; top: calc(84 * var(--u)); left: 50%; transform: translateX(-50%); white-space: nowrap; display: none;
+  font-size: calc(13 * var(--tu)); font-weight: bold; color: #fff3d0; padding: calc(4 * var(--u)) calc(12 * var(--u));
+  background: #2a1a4ccc; border: calc(1.5 * var(--u)) solid #ffd56a; border-radius: calc(12 * var(--u)); text-shadow: 0 1px 1px #000;
+  pointer-events: none; box-shadow: 0 0 calc(10 * var(--u)) #ffd56a55;
+}
+.mission-chip.done { border-color: #8ef06a; color: #d8ffc8; background: #1a3a1acc; box-shadow: 0 0 calc(12 * var(--u)) #8ef06a77; }
+.mission-chip.failed { border-color: #ff8a70; color: #ffd0c0; background: #3a1a1acc; box-shadow: none; }

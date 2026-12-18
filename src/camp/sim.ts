@@ -110,6 +110,8 @@ export interface Enemy {
   snared?: number;
   /** Standing in acid: seconds left of the damage-taken bonus. */
   corroded?: number;
+  /** Night Mission: the marked (warded) Champion. */
+  marked?: boolean;
   /** Elite modifier (if any) and the Shielded elite's remaining shield. */
   elite?: EliteMod;
   shield?: number;
@@ -248,6 +250,52 @@ export const NIGHT_EVENT_INFO: Record<NightEvent, { icon: string; name: string; 
 /** Starfall Night: a star lands every `every` s (jittered) somewhere in the field, lies glowing for
  *  `life` s, and pays `gold` coins (+ `perWave` per night) to a King who walks within `reach` px. */
 export const STARFALL = { every: 7, life: 9, gold: 6, perWave: 1, reach: 30, fall: 0.6 };
+/** Night Missions: most nights hand the King a hands-on objective (beside any night event).
+ *  hunt — a marked Champion, warded (towers / allies / traps deal `ward` of their damage; the King's own
+ *  weapon and ability hit in full): fell him before he reaches the wall. shrine — stand in a ring out in
+ *  the field for `shrineNeed` s in total. rescue — reach a villager lost beyond the wall and lead them back
+ *  through the gate before they flee (`rescueFlee` s). Success: a gold burst + a full ability charge. */
+export type MissionKind = "hunt" | "shrine" | "rescue";
+export const MISSION_INFO: Record<MissionKind, { icon: string; name: string; desc: string; done: string }> = {
+  hunt: { icon: "🎯", name: "Hunt the Champion", desc: "Towers barely scratch him — fell him yourself before he reaches the wall", done: "Champion slain!" },
+  shrine: { icon: "🔆", name: "Hold the Shrine", desc: "Stand in the glowing ring out in the field", done: "Shrine held!" },
+  rescue: { icon: "🧑‍🌾", name: "Rescue", desc: "A villager is lost beyond the wall — lead them back through the gate", done: "Villager saved!" },
+};
+export const MISSION = {
+  chance: 0.7, fromWave: 2, huntAt: 4, huntHp: 1.5, ward: 0.5, shrineR: 52, shrineNeed: 9, rescueFlee: 45, rescueReach: 28, rescueSpeed: 0.95,
+  gold: (wave: number) => 14 + 4 * wave,
+};
+export interface Mission {
+  kind: MissionKind;
+  state: "active" | "done" | "failed";
+  /** Shrine / villager position (hunt: the Champion's last spot). */
+  x: number;
+  y: number;
+  /** Shrine: seconds held; rescue: seconds the villager has waited (flees at rescueFlee). */
+  progress: number;
+  /** Hunt: the Champion's enemy id once he's out (0 = not yet). */
+  foe: number;
+  /** Rescue: the villager is following the King. */
+  follow: boolean;
+}
+/** Tonight's mission (or none), hashed from (seed, wave) like night events. */
+export function rollMission(seed: number, wave: number, ok: boolean): MissionKind | null {
+  if (!ok || wave < MISSION.fromWave) return null;
+  let h = (seed * 2654435761 + wave * 2246822519 + 0x5bd1e995) | 0;
+  h = Math.imul(h ^ (h >>> 15), 2246822519);
+  const u = ((h ^ (h >>> 13)) >>> 0) / 4294967296;
+  if (u >= MISSION.chance) return null;
+  const k = u / MISSION.chance;
+  return k < 0.36 ? "hunt" : k < 0.68 ? "shrine" : "rescue";
+}
+/** A hashed spot out in the field beyond the wall (mission props never draw on the run's RNG). */
+function missionSpot(seed: number, wave: number): Vec {
+  let h = (seed * 374761393 + wave * 668265263) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  const u = ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  const v = ((Math.imul(h, 2246822519) >>> 0) % 10000) / 10000;
+  return { x: 90 + u * (MAP_W - 180), y: FOREST_Y + 150 + v * Math.max(40, WALL_Y - FOREST_Y - 300) };
+}
 export const NIGHT_EVENTS = { chance: 0.25, eliteChance: 0.2, eliteBonus: (wave: number) => 10 + 3 * wave, treasureGold: 2, swarmHp: 0.5, thiefAt: 14 };
 
 /** Daytime visitors: a Cursed Shrine (opt-in Elite Raid), a Wandering Merchant selling one blessing, or a
@@ -509,6 +557,8 @@ export type CampEvent =
   | { type: "unload"; x: number; y: number; count: number }
   /** A hired Sellsword joins the night. */
   | { type: "sellsword"; x: number; y: number }
+  /** Night Missions: announced / done / failed. */
+  | { type: "mission"; kind: MissionKind; action: "start" | "done" | "failed"; x: number; y: number; gold?: number }
   /** Starfall Night: a star landed / the King grabbed one. */
   | { type: "starLand"; x: number; y: number }
   | { type: "starGrab"; x: number; y: number; gold: number }
@@ -590,6 +640,10 @@ export interface Camp {
   botDriven?: boolean;
   /** Tonight's event (null on ordinary nights). */
   nightEvent: NightEvent | null;
+  /** Tonight's Night Mission (null between nights or when none rolled). */
+  mission: Mission | null;
+  /** Night Missions completed this run. */
+  missionsDone: number;
   /** Treasure Night: whether the mid-night goblin has run yet. */
   eventThief: boolean;
   /** Starfall Night: stars lying in the field (t = seconds since it landed; < 0 while still falling). */
@@ -1039,6 +1093,8 @@ export function createCamp(seed: number, chapter: ChapterDef = CHAPTERS[0]!, set
     runStats: { breaches: 0, flyerHallDamage: 0, heroDeaths: 0, bosses: 0, dmg: {} },
     coinVolley: 0,
     nightEvent: null,
+    mission: null,
+    missionsDone: 0,
     eventThief: false,
     stars: [],
     starIn: 0,
@@ -2023,7 +2079,7 @@ const SRC: Record<string, string> = { tower: "towers", hero: "hero", catapult: "
 function damageEnemy(c: Camp, e: Enemy, base: number, owner: string, crit = false, src?: string): void {
   const red = reduction(e);
   if (red >= 1) return;
-  const dmg = base * (1 - red) * (e.slowTime > 0 ? c.mods.slowedBonus : 1) * (e.snared && e.snared > 0 ? SNARE.vuln : 1) * (e.corroded && e.corroded > 0 ? ACID.vuln : 1) * (e.def.boss ? c.mods.bossDamage : 1);
+  const dmg = base * (e.marked && owner !== "hero" ? MISSION.ward : 1) * (1 - red) * (e.slowTime > 0 ? c.mods.slowedBonus : 1) * (e.snared && e.snared > 0 ? SNARE.vuln : 1) * (e.corroded && e.corroded > 0 ? ACID.vuln : 1) * (e.def.boss ? c.mods.bossDamage : 1);
   if (e.shield && e.shield > 0) {
     // The Shielded elite's barrier soaks damage first.
     e.shield -= dmg;
@@ -2654,7 +2710,7 @@ function updateEnemies(c: Camp): void {
     if (e.corroded) e.corroded = Math.max(0, e.corroded - STEP);
     if (e.burnTime > 0) {
       e.burnTime -= STEP;
-      const burn = e.burnDps * STEP * (e.slowTime > 0 ? c.mods.thermal : 1);
+      const burn = e.burnDps * STEP * (e.slowTime > 0 ? c.mods.thermal : 1) * (e.marked ? MISSION.ward : 1);
       e.hp -= burn;
       credit(c, "fire", burn);
     }
@@ -2712,6 +2768,75 @@ function updateBolts(c: Camp): void {
 
 // ---------------------------------------------------------------------------------------------
 // Coins
+
+/** Night Missions: the hunt's Champion comes out, the shrine fills while the King stands in it, the
+ *  villager follows the King home. */
+function updateMission(c: Camp): void {
+  const m = c.mission!;
+  const h = c.hero;
+  const near = (r: number) => !h.dead && (h.x - m.x) ** 2 + (h.y - m.y) ** 2 < r * r;
+  if (m.kind === "hunt") {
+    if (!m.foe && c.waveTime >= MISSION.huntAt) {
+      // The Champion: the toughest walker on tonight's roster, much tougher still, out of the middle.
+      const kinds = [...new Set(planWave(c.chapter, c.wave, c.seed).spawns.map((sp) => sp.enemy))]
+        .filter((k) => !ENEMIES[k].boss && !ENEMIES[k].flying && !ENEMIES[k].crossing && k !== "tunneler" && k !== "sapper");
+      const kind = kinds.sort((a, b) => ENEMIES[b].cost - ENEMIES[a].cost)[0] ?? "brute";
+      const e = spawnEnemy(c, { at: 0, enemy: kind, hpMult: MISSION.huntHp, lane: null }, { x: m.x, y: SPAWN_Y });
+      e.marked = true;
+      e.elite = undefined;
+      e.shield = undefined;
+      m.foe = e.id;
+    }
+    const e = m.foe ? c.enemies.find((o) => o.id === m.foe) : undefined;
+    if (e) {
+      m.x = e.x;
+      m.y = e.y;
+      // He made the wall: the hunt is lost (he fights on as an ordinary foe).
+      if (e.attacking || e.inside) {
+        e.marked = false;
+        endMission(c, false);
+      }
+    }
+  } else if (m.kind === "shrine") {
+    // The ring lies on the ground (drawn half as deep as it is wide): the King counts as inside it by that ellipse.
+    if (!h.dead && ((h.x - m.x) / MISSION.shrineR) ** 2 + ((h.y - m.y) / (MISSION.shrineR * 0.5)) ** 2 < 1) m.progress += STEP;
+    if (m.progress >= MISSION.shrineNeed) endMission(c, true);
+  } else {
+    if (!m.follow) {
+      m.progress += STEP;
+      if (near(MISSION.rescueReach)) m.follow = true;
+      else if (m.progress >= MISSION.rescueFlee) return endMission(c, false);
+    } else if (!h.dead) {
+      // Trail a step behind the King, routed like him (the wall only opens at the gate).
+      const dx = h.x - m.x, dy = h.y - m.y, d = Math.hypot(dx, dy);
+      if (d > 22) {
+        const spd = Math.min(d - 22, CAMP.heroSpeed * MISSION.rescueSpeed * STEP);
+        const nx = m.x + (dx / d) * spd, ny = m.y + (dy / d) * spd;
+        if (heroPassable(c, nx, ny)) {
+          m.x = nx;
+          m.y = ny;
+        } else if (heroPassable(c, nx, m.y)) m.x = nx;
+      }
+      if (m.y > WALL_Y + 40) endMission(c, true);
+    }
+  }
+}
+
+function endMission(c: Camp, ok: boolean): void {
+  const m = c.mission!;
+  m.state = ok ? "done" : "failed";
+  if (!ok) {
+    c.events.push({ type: "mission", kind: m.kind, action: "failed", x: m.x, y: m.y });
+    return;
+  }
+  const gold = MISSION.gold(c.wave);
+  dropCoins(c, m.x, m.y, gold);
+  c.goldEarned += gold;
+  c.abilityCharge = 1;
+  c.missionsDone += 1;
+  c.events.push({ type: "mission", kind: m.kind, action: "done", x: m.x, y: m.y, gold });
+  c.events.push({ type: "abilityReady" });
+}
 
 /** Starfall Night: stars streak down into the field (half of them beyond the wall); the King grabs them. */
 function updateStarfall(c: Camp): void {
@@ -3030,6 +3155,11 @@ function reap(c: Camp): void {
       // Enemies that removed themselves (a sapper blowing up on the wall/hall, an escaped treasure goblin)
       // were not killed by the player: no kill, XP, coins, streak or kill event.
       if (e.exploded) continue;
+      if (e.marked && c.mission?.state === "active" && c.mission.kind === "hunt") {
+        c.mission.x = e.x;
+        c.mission.y = e.y;
+        endMission(c, true);
+      }
       const gold = Math.max(1, Math.round(e.def.gold * CAMP.dropMult * c.mods.drops * (e.elite ? ELITE.gold : 1) * (e.elite || e.def.boss ? c.mods.bigGold : 1) * (c.nightEvent === "treasure" ? NIGHT_EVENTS.treasureGold : 1)));
       c.kills += 1;
       c.goldEarned += gold;
@@ -3118,6 +3248,12 @@ function startWave(c: Camp): void {
     c.events.push({ type: "sellsword", x: VISITOR.spot.x, y: VISITOR.spot.y });
   }
   c.eventThief = false;
+  const mk = rollMission(c.seed, c.wave, !c.reverse && !c.classicBlessings && c.chapter.id !== 98 && !plan.boss && !plan.breather && !finalNight);
+  if (mk) {
+    const at = missionSpot(c.seed, c.wave);
+    c.mission = { kind: mk, state: "active", x: at.x, y: at.y, progress: 0, foe: 0, follow: false };
+    c.events.push({ type: "mission", kind: mk, action: "start", x: at.x, y: at.y });
+  } else c.mission = null;
   c.stars = [];
   c.starIn = STARFALL.every * 0.5;
   c.bossNight = !!plan.boss;
@@ -3170,6 +3306,7 @@ export function step(c: Camp, input: CampInput): void {
       spawnThief(c);
     }
     if (c.nightEvent === "stars") updateStarfall(c);
+    if (c.mission?.state === "active") updateMission(c);
     if (c.abilityCharge < 1) {
       c.abilityCharge = Math.min(1, c.abilityCharge + STEP / c.abilityCooldown);
       if (c.abilityCharge >= 1) c.events.push({ type: "abilityReady" });
@@ -3243,6 +3380,8 @@ export function step(c: Camp, input: CampInput): void {
     c.events.push({ type: "waveClear", wave: c.wave, bonus });
     // The Sellsword's night is done: he takes his pay and goes.
     if (c.allies.some((a) => a.sword)) c.allies = c.allies.filter((a) => !a.sword);
+    if (c.mission?.state === "active") endMission(c, false);
+    c.mission = null;
     c.nightEvent = null;
     c.bolts = [];
     c.strikes = [];

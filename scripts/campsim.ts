@@ -1,3 +1,4 @@
+if (process.env.NOMISSION) (globalThis as { __noMissions?: boolean }).__noMissions = true;
 /** Camp balance simulator: `npm run campsim -- [runs] [chapter] [permLevel] [hero] [difficulty]` */
 import { CHAPTER_BY_ID } from "../src/core/chapters";
 import { campBotStep } from "../src/camp/bot";
@@ -24,6 +25,7 @@ let secs = 0;
 const hallLost = new Map<number, number>();
 const breaches = new Map<number, number>();
 let built = "";
+const missions = new Map<string, [number, number]>(); // kind → [offered, done]
 for (let r = 0; r < runs; r++) {
   // LAYOUT=classic | mirror forces a camp layout; default: hashed per run like the game.
   const L = process.env.LAYOUT;
@@ -34,6 +36,11 @@ for (let r = 0; r < runs; r++) {
     for (const e of drainEvents(c)) {
       if (e.type === "hallHit") hallLost.set(c.wave, (hallLost.get(c.wave) ?? 0) + e.damage);
       if (e.type === "wallBreak") breaches.set(c.wave, (breaches.get(c.wave) ?? 0) + 1);
+      if (e.type === "mission" && e.action !== "failed") {
+        const t = missions.get(e.kind) ?? [0, 0];
+        t[e.action === "start" ? 0 : 1]++;
+        missions.set(e.kind, t);
+      }
     }
   }
   reached.push(c.wave);
@@ -47,3 +54,4 @@ console.log(`perms L${permLevel} chapter ${chapter.id}${diff.rank ? ` (${diff.na
 console.log("  hall dmg/wave:", [...hallLost].sort((a, b) => a[0] - b[0]).map(([w, d]) => `w${w}:${Math.round(d / runs)}`).join(" "));
 console.log("  breaches/wave:", [...breaches].sort((a, b) => a[0] - b[0]).map(([w, d]) => `w${w}:${(d / runs).toFixed(1)}`).join(" "));
 console.log("  run0 plots:", built);
+if (missions.size) console.log("  missions done/offered:", [...missions].map(([k, [o, d]]) => `${k} ${d}/${o}`).join("  "));

@@ -21,6 +21,8 @@ Goal: a game that keeps getting better — new features and content first, polis
 
 | 10 | **Ready for players → replay depth** (owner Nov 27: run it start to end as supervisor; plan in SUPERVISOR.md) | ✅ A0 dated checks · ✅ A1 first five minutes · ✅ A2 stability · ✅ A3 shareable · ⏸ A4 player stats (needs owner OK) · ✅ B0 variety audit · ✅ B1 runs that play differently (War Banners + banner blessings + emblem) · ✅ B2 reasons to come back (Conquest board + goals) · ◐ B3 refactor while touching (✅ bossFx.ts · ✅ foeFx.ts · ✅ companions.ts · ✅ boss halos → bossFx · ✅ weather.ts · ✅ dayLife.ts) · ◐ C content rhythm (✅ Siege Tower · ✅ Chapter 11 · ✅ Ballista · ✅ Bolt Masters banner · ✅ Banner of the Week · ✅ Chapter 12 · ✅ Kite Rider · ✅ Starfall Night · ✅ Sellsword) |
 
+| 14 | **Play, not watch** (owner Dec 18: "the game is getting boring" — nights feel the same, too passive, nothing new to chase; scope: "do whatever u think") | ✅ M1 Night Missions (Hunt the Champion · Hold the Shrine · Rescue) · ◻ M2 hero dash-strike · ◻ M3 Relics (run-changing loot from missions / elites + codex) |
+
 Order (owner approved all): S1, S2 → R6 → R1 → R2 → R4 → R5 → R8 → R3 → R7 → R9 → R10 → S3–S10 interleaved (S8 with every sim change). Each item ships in small verified slices; balance rule applies to every sim change.
 
 Polish between features: anything chunky, unreadable at night, overlapping, or not visible when it fires.
@@ -295,6 +297,7 @@ Big features land in safe slices (sim + test first, then visuals), each slice sh
   below ch6 (its night-5 Golem mid-boss is a wall at low upgrades) — inside noise at 10 runs; watch.
 
 ## Shipped (newest first)
+- Night Missions: most nights give the King a hands-on job — hunt a warded Champion (towers barely scratch him), hold a rune shrine out in the field, or lead a lost villager home through the gate. Success: gold + a full ability charge.
 - Casters' hand flames and wisps flicker and glow (Shaman, Hag, Wraith, Stalker).
 - Knights and Shieldbearers now walk, swing and fall with real animation frames (steel-armoured), instead of sliding as stiff cut-outs.
 - Every boss looks like itself: stone Golem, bronze Colossus, smouldering Magma, sea-green Drowned, pale Blood Lord, storm-blue Thunder Giant, jade and crimson Generals, mossy Troll, iron Warlord (they all shared the ogre's look before).

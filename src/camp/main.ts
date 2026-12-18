@@ -29,7 +29,7 @@ import { claimGift } from "../core/gift";
 import { claimDailySiege, dailySiegeFor } from "../core/dailySiege";
 import type { HeroId } from "../core/heroes";
 import { deploy, REVERSE, SIEGES, siegeSetup, siegeStars, WAR_CARDS, type CampSetup, type SiegeDef } from "./sim";
-import { PRE_MASTERY, campLayout, chooseBlessing, chooseBuilding, chooseTowerSpec, WEATHER_INFO, NIGHT_EVENT_INFO, createCamp, drainEvents, plotCost, plotLogCost, rerollBlessings, spawnEnemy, spawnThief, step, type Camp, type CampEvent, type Vec } from "./sim";
+import { PRE_MASTERY, campLayout, chooseBlessing, chooseBuilding, chooseTowerSpec, WEATHER_INFO, NIGHT_EVENT_INFO, MISSION_INFO, createCamp, drainEvents, plotCost, plotLogCost, rerollBlessings, spawnEnemy, spawnThief, step, type Camp, type CampEvent, type Vec } from "./sim";
 import { CampRenderer } from "./render";
 import { BLESSING_BY_ID } from "./blessings";
 import { buildStrip, CampHud } from "./hud";
@@ -1621,6 +1621,16 @@ function frame(now: number) {
       if (ev.type === "vengeance") hud.banner(`${ev.name}: VENGEANCE!`, `${ev.fallen} has fallen!`, "red");
       if (ev.type === "kill" && ev.enemy.id === "thief") hud.banner("Goblin caught!", `🪙 +${ev.gold} coins`);
       if (ev.type === "thief") hud.banner("Treasure goblin!", "Catch it before it escapes!");
+      // Night Missions: announced just after the night's banner; success is a moment, failure a quiet note.
+      if (ev.type === "mission") {
+        const mi = MISSION_INFO[ev.kind];
+        if (ev.action === "start") window.setTimeout(() => hud.toast(`${mi.icon} Mission: ${mi.name} — ${mi.desc}`), 2300);
+        else if (ev.action === "done") {
+          hud.banner(mi.done, `🪙 +${ev.gold} · ability charged!`);
+          sfx.unlockChime();
+          buzz(settings, 30);
+        } else hud.toast(`${mi.icon} Mission failed — ${ev.kind === "hunt" ? "the Champion reached the wall" : ev.kind === "rescue" ? "the villager fled" : "the shrine went dark"}`);
+      }
       if (ev.type === "thiefEscaped") hud.banner("It got away…", undefined, "red");
       // Endless: every 5th wave held is a milestone worth a moment (banner + fireworks).
       // (When a blessing pick follows, its screen already says "Wave N held!" + a Milestone chip.)
