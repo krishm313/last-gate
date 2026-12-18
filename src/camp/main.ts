@@ -1656,7 +1656,7 @@ function frame(now: number) {
           hud.banner(mi.done, `🪙 +${ev.gold} · ability charged!`);
           sfx.unlockChime();
           buzz(settings, 30);
-        } else hud.toast(`${mi.icon} Mission failed — ${ev.kind === "hunt" ? "the Champion reached the wall" : ev.kind === "rescue" ? "the villager fled" : "the shrine went dark"}`);
+        } else hud.toast(`${mi.icon} Mission failed — ${ev.kind === "hunt" ? "the Champion reached the wall" : ev.kind === "rescue" ? "the villager fled" : ev.kind === "escort" ? "the cart was smashed" : "the shrine went dark"}`);
       }
       if (ev.type === "thiefEscaped") hud.banner("It got away…", undefined, "red");
       // Endless: every 5th wave held is a milestone worth a moment (banner + fireworks).

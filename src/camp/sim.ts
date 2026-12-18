@@ -260,13 +260,17 @@ export const STARFALL = { every: 7, life: 9, gold: 6, perWave: 1, reach: 30, fal
  *  `radius` of his path for `damage` × his shot damage (his own blow: full damage to a warded Champion);
  *  recharges in `cd` s. Smaller foes are knocked aside by `knock` px. */
 export const DASH = { dist: 120, time: 0.16, cd: 4, damage: 3.5, radius: 26, knock: 16 };
-export type MissionKind = "hunt" | "shrine" | "rescue";
+export type MissionKind = "hunt" | "shrine" | "rescue" | "escort";
 export const MISSION_INFO: Record<MissionKind, { icon: string; name: string; desc: string; done: string }> = {
   hunt: { icon: "🎯", name: "Hunt the Champion", desc: "Towers barely scratch him — fell him yourself before he reaches the wall", done: "Champion slain!" },
   shrine: { icon: "🔆", name: "Hold the Shrine", desc: "Stand in the glowing ring out in the field", done: "Shrine held!" },
   rescue: { icon: "🧑‍🌾", name: "Rescue", desc: "A villager is lost beyond the wall — lead them back through the gate", done: "Villager saved!" },
+  escort: { icon: "🛒", name: "Escort the Supplies", desc: "A supply cart is stuck in the field — walk beside it to roll it through the gate; foes will smash it", done: "Supplies delivered!" },
 };
 export const MISSION = {
+  /** Escort: the cart rolls at `cartSpeed` px/s while the King is within `cartReach`; foes beside it deal
+   *  `cartHurt` × their wall damage per second to its `cartHp`. */
+  cartSpeed: 34, cartReach: 70, cartHp: 100, cartHurt: 0.5,
   chance: 0.7, fromWave: 2, huntAt: 4, huntHp: 1.5, ward: 0.5, shrineR: 52, shrineNeed: 9, rescueFlee: 45, rescueReach: 28, rescueSpeed: 0.95,
   gold: (wave: number) => 14 + 4 * wave,
 };
@@ -282,6 +286,8 @@ export interface Mission {
   foe: number;
   /** Rescue: the villager is following the King. */
   follow: boolean;
+  /** Escort: the cart's health (0 = smashed). */
+  hp?: number;
 }
 /** Tonight's mission (or none), hashed from (seed, wave) like night events. */
 export function rollMission(seed: number, wave: number, ok: boolean, always = false): MissionKind | null {
@@ -291,7 +297,7 @@ export function rollMission(seed: number, wave: number, ok: boolean, always = fa
   const u = ((h ^ (h >>> 13)) >>> 0) / 4294967296;
   if (u >= MISSION.chance && !always) return null;
   const k = always ? (u * 7.31) % 1 : u / MISSION.chance;
-  return k < 0.36 ? "hunt" : k < 0.68 ? "shrine" : "rescue";
+  return k < 0.27 ? "hunt" : k < 0.51 ? "shrine" : k < 0.75 ? "rescue" : "escort";
 }
 /** A hashed spot out in the field beyond the wall (mission props never draw on the run's RNG). */
 function missionSpot(seed: number, wave: number): Vec {
@@ -2885,6 +2891,27 @@ function updateMission(c: Camp): void {
     // The ring lies on the ground (drawn half as deep as it is wide): the King counts as inside it by that ellipse.
     if (!h.dead && ((h.x - m.x) / MISSION.shrineR) ** 2 + ((h.y - m.y) / (MISSION.shrineR * 0.5)) ** 2 < 1) m.progress += STEP * (c.relics.includes("lantern") ? 2 : 1);
     if (m.progress >= MISSION.shrineNeed) endMission(c, true);
+  } else if (m.kind === "escort") {
+    // Foes beside the cart smash at it.
+    for (const e of c.enemies) {
+      if (e.def.flying || e.hp <= 0) continue;
+      const r = 26 + e.def.radius;
+      if ((e.x - m.x) ** 2 + (e.y - m.y) ** 2 < r * r) m.hp = (m.hp ?? MISSION.cartHp) - e.def.gateDamage * MISSION.cartHurt * STEP;
+    }
+    if ((m.hp ?? 1) <= 0) return endMission(c, false);
+    // It only rolls with the King beside it: to the gate, then down through it.
+    if (near(MISSION.cartReach)) {
+      const gx = (segmentCenter(GATE_SEGMENTS[0]!) + segmentCenter(GATE_SEGMENTS[GATE_SEGMENTS.length - 1]!)) / 2;
+      const tx = gx, ty = Math.abs(m.x - gx) > 4 && m.y < WALL_Y - 30 ? WALL_Y - 34 : WALL_Y + 80;
+      const dx = tx - m.x, dy = ty - m.y, d = Math.hypot(dx, dy);
+      if (d > 0.5) {
+        const v = Math.min(d, MISSION.cartSpeed * STEP);
+        m.x += (dx / d) * v;
+        m.y += (dy / d) * v;
+      }
+      m.progress += STEP;
+    }
+    if (m.y >= WALL_Y + 60) endMission(c, true);
   } else {
     if (!m.follow) {
       m.progress += STEP;
@@ -3352,7 +3379,7 @@ function startWave(c: Camp): void {
   const mk = rollMission(c.seed, c.wave, !c.reverse && !c.classicBlessings && c.chapter.id !== 98 && !plan.boss && !plan.breather && !finalNight, c.relics.includes("lantern"));
   if (mk) {
     const at = missionSpot(c.seed, c.wave);
-    c.mission = { kind: mk, state: "active", x: at.x, y: at.y, progress: 0, foe: 0, follow: false };
+    c.mission = { kind: mk, state: "active", x: at.x, y: at.y, progress: 0, foe: 0, follow: false, ...(mk === "escort" ? { hp: MISSION.cartHp } : {}) };
     c.events.push({ type: "mission", kind: mk, action: "start", x: at.x, y: at.y });
   } else c.mission = null;
   c.stars = [];

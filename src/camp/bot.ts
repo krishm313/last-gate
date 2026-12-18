@@ -77,6 +77,7 @@ export function campBotInput(c: Camp): CampInput {
       const e = c.enemies.find((o) => o.id === m.foe);
       if (e && crowd(e, 110) <= 4) return go({ x: e.x, y: Math.min(WALL_Y + 60, e.y + 110) });
     } else if (m.kind === "shrine" && crowd(m, 100) <= 5) return go(m);
+    else if (m.kind === "escort" && crowd(m, 100) <= 5) return go({ x: m.x, y: m.y - 24 });
     else if (m.kind === "rescue") {
       if (m.follow) return go({ x: GATE_X, y: WALL_Y + 70 });
       if (crowd(m, 100) <= 5) return go(m);

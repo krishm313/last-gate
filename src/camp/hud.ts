@@ -772,6 +772,7 @@ export class CampHud {
       if (m.state === "done") { text = `${info.icon} ${info.done}`; cls = "done"; }
       else if (m.state === "failed") { text = `${info.icon} Mission failed`; cls = "failed"; }
       else if (m.kind === "shrine") text = `${info.icon} Hold the shrine · ${Math.floor(m.progress)}/${MISSION.shrineNeed}s`;
+      else if (m.kind === "escort") text = `${info.icon} Walk the cart to the gate · ${Math.max(0, Math.ceil(((m.hp ?? MISSION.cartHp) / MISSION.cartHp) * 100))}%`;
       else if (m.kind === "rescue") text = m.follow ? `${info.icon} Lead them back through the gate!` : `${info.icon} Rescue the villager · ${Math.max(0, Math.ceil(MISSION.rescueFlee - m.progress))}s`;
       else text = m.foe ? `${info.icon} Slay the marked Champion yourself!` : `${info.icon} A Champion is coming…`;
     }

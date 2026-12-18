@@ -1955,6 +1955,7 @@ export class CampRenderer {
     for (const w of c.workers) items.push({ y: w.y, draw: () => this.drawWorker(ctx, c, w) });
     const vm = c.phase === "wave" ? c.mission : null;
     if (vm?.kind === "rescue" && vm.state !== "failed") items.push({ y: vm.y, draw: () => this.drawVillager(ctx, c, vm) });
+    if (vm?.kind === "escort" && vm.state !== "failed") items.push({ y: vm.y, draw: () => this.drawSupplyCart(ctx, vm) });
     // The log drop-off only means something once a lumber camp exists: before that it was an unlabeled empty box.
     if (c.lumberPile > 0 || c.plots.some((p) => p.kind === "lumber" && p.level > 0))
       items.push({
@@ -4686,6 +4687,28 @@ export class CampRenderer {
     drawIcon(ctx, "crown", e.x, y - 20, 7, "#ffd040");
     ctx.restore();
   }
+
+  /** Escort: the supply cart, with a health bar while it's out in the field (it shakes when struck). */
+  private drawSupplyCart(ctx: CanvasRenderingContext2D, m: { x: number; y: number; hp?: number; state: string }): void {
+    const frac = Math.max(0, (m.hp ?? MISSION.cartHp) / MISSION.cartHp);
+    const last = this.cartHp ?? frac;
+    if (frac < last) this.cartHitAt = this.time;
+    this.cartHp = frac;
+    const jolt = this.time - this.cartHitAt < 0.2 ? Math.sin(this.time * 80) * 1.5 : 0;
+    softShadow(ctx, m.x, m.y + 2, 30, 7, 0.3);
+    buildingSprite(ctx, "cart", m.x + jolt, m.y + 4, 0.72);
+    if (m.state === "active") {
+      const w = 40, y = m.y - 62;
+      ctx.save();
+      ctx.fillStyle = "#1d1208cc";
+      ctx.fillRect(m.x - w / 2 - 1, y - 1, w + 2, 6);
+      ctx.fillStyle = frac > 0.5 ? "#8ef06a" : frac > 0.25 ? "#ffd060" : "#ff7a5a";
+      ctx.fillRect(m.x - w / 2, y, w * frac, 4);
+      ctx.restore();
+    }
+  }
+  private cartHp: number | undefined;
+  private cartHitAt = -9;
 
   /** Rescue: the lost villager — waving for help out in the field, then trotting after the King. */
   private drawVillager(ctx: CanvasRenderingContext2D, c: Camp, m: { x: number; y: number; follow: boolean; state: string }): void {

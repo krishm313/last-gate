@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createCamp, drainEvents, rollMission, step, MISSION, type Camp, type Mission } from "../src/camp/sim";
+import { createCamp, drainEvents, rollMission, spawnEnemy, step, MISSION, type Camp, type Mission } from "../src/camp/sim";
 import { CHAPTER_BY_ID } from "../src/core/chapters";
 import { STEP, WALL_Y } from "../src/camp/world";
 
@@ -33,7 +33,7 @@ describe("night missions", () => {
     for (let seed = 1; seed < 100; seed++) expect(rollMission(seed, 1, true)).toBeNull();
     expect(n / total).toBeGreaterThan(MISSION.chance - 0.06);
     expect(n / total).toBeLessThan(MISSION.chance + 0.06);
-    expect([...kinds].sort()).toEqual(["hunt", "rescue", "shrine"]);
+    expect([...kinds].sort()).toEqual(["escort", "hunt", "rescue", "shrine"]);
   });
 
   it("shrine: holding the ring for long enough pays out and charges the ability", () => {
@@ -98,6 +98,35 @@ describe("night missions", () => {
     c.queue.push({ at: 999, enemy: "footman", hpMult: 1, lane: 0.5 });
     c.hero.x = 600; c.hero.y = WALL_Y + 200;
     run(c, MISSION.rescueFlee + 0.5);
+    expect(c.mission!.state).toBe("failed");
+  });
+});
+
+describe("escort mission", () => {
+  it("the cart only rolls with the King beside it, and is delivered through the gate", () => {
+    const c = night("escort", { x: 200, y: WALL_Y - 160 });
+    c.mission!.hp = MISSION.cartHp;
+    c.enemies.length = 0;
+    c.queue = [{ at: 999, enemy: "footman", hpMult: 1, lane: 0.5 }];
+    c.hero.x = 600; c.hero.y = WALL_Y + 200;
+    run(c, 2);
+    expect(c.mission!.x).toBe(200); // left alone: it stays put
+    for (let i = 0; i < 40 / STEP && c.mission!.state === "active"; i++) {
+      // Walk alongside (the hero keeps to the cart's flank, through the gate when it does).
+      c.hero.x = c.mission!.x + 10;
+      c.hero.y = c.mission!.y;
+      step(c, still);
+    }
+    expect(c.mission!.state).toBe("done");
+  });
+
+  it("foes beside the cart smash it", () => {
+    const c = night("escort", { x: 200, y: WALL_Y - 160 });
+    c.mission!.hp = 5;
+    c.queue = [{ at: 999, enemy: "footman", hpMult: 1, lane: 0.5 }];
+    c.enemies.length = 0;
+    spawnEnemy(c, { at: 0, enemy: "brute", hpMult: 100, lane: 0.5 }, { x: 205, y: WALL_Y - 160 });
+    run(c, 3);
     expect(c.mission!.state).toBe("failed");
   });
 });
